@@ -3,9 +3,14 @@
     python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHome/home/flat.json build/moves/alex
 
 One takes about a quarter of a minute on an old laptop. Finished ones are kept, so a second run only makes what is new; with --minutes it
-stops in time, and the next run goes on."""
+stops in time, and the next run goes on.
+
+    python tools/movements.py key ../NeuralCharacterEngine/examples/*.glb
+
+prints a word that is another one as soon as such movements would come out differently, for whoever keeps them."""
 
 import argparse
+import hashlib
 import importlib
 import inspect
 import json
@@ -79,7 +84,20 @@ def jobs(plan, folder):
     return [(w, str(folder / n)) for n, w in order if not (folder / n).exists()]
 
 
+def key(characters):
+    """from the characters, the files of NeuralMotion that make movements, and which movement stands for which; not from its lists and texts"""
+    from neuralmotion import rules
+    from neuralmotion.body import Body  # noqa: F401
+
+    rules.every()
+    files = [m.__file__ for name, m in sorted(sys.modules.items()) if name.startswith("neuralmotion.") and name != "neuralmotion.library"]
+    like = json.dumps(importlib.import_module("neuralmotion.library").LIKE, sort_keys=True)
+    return hashlib.sha256(b"".join(Path(f).read_bytes() for f in [*files, *sorted(characters)]) + like.encode()).hexdigest()[:20]
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["key"]:
+        raise SystemExit(print(key(sys.argv[2:])))
     a = argparse.ArgumentParser(description=__doc__)
     a.add_argument("character")
     a.add_argument("home", nargs="+")

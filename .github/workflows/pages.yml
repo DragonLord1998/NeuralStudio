@@ -32,16 +32,20 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install numpy==2.4.6 scipy==1.18.0 mujoco==4.2.0
+      - name: What the movements depend on
+        id: rules
+        working-directory: NeuralStudio
+        run: echo "word=$(python tools/movements.py key ../NeuralCharacterEngine/examples/*.glb)" >> "$GITHUB_OUTPUT"
       # Movements made to measure for every seat and tap take long. A build spends a few minutes on them and keeps what it has made, so each
       # one goes on where the last one stopped; until then, and if anything fails here, the page uses the ready movements of NeuralMotion.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         with:
           path: NeuralStudio/build/moves
-          key: moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/examples/*.glb') }}-${{ github.run_id }}
-          # the second line: what was made with NeuralMotion before 71e2ac9, which changed only its list and texts and no movement. It can go later
+          key: moves-${{ steps.rules.outputs.word }}-${{ github.run_id }}
+          # the second line: what was kept under an older name, made with the same rules (word 794f6866cd60a331baf2). It can go once a build has kept them anew
           restore-keys: |
-            moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/examples/*.glb') }}-
+            moves-${{ steps.rules.outputs.word }}-
             moves-129edbf5237739a8a3cb1c6f10fc7ff4c34ee30d0ec18eec1805c9f6018d2783-
       - name: Movements to measure
         working-directory: NeuralStudio
@@ -58,7 +62,7 @@ jobs:
         continue-on-error: true
         with:
           path: NeuralStudio/build/moves
-          key: moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/examples/*.glb') }}-${{ github.run_id }}
+          key: moves-${{ steps.rules.outputs.word }}-${{ github.run_id }}
       - name: Build
         working-directory: NeuralStudio
         run: |
