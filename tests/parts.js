@@ -1,5 +1,5 @@
-// The studio calls the other parts while it runs. Is nothing of theirs in the built site, and what does somebody see when a part cannot be reached
-// or has another interface than this page knows?
+// The studio calls the other parts while it runs. Is nothing of theirs in the built site, and what does somebody see when a part cannot be reached,
+// has another interface than this page knows, or when the browser has no WebGPU?
 //
 //   node tests/parts.js [folder of the site]
 const crypto = require('node:crypto'),
@@ -30,10 +30,11 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
 // ---- a part is gone ----
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, headless: true, args: ARGS });
-  // opens the page with something changed, until this is true in it. -> what it says
-  const visit = async (changed, until) => {
-    const { address, server } = await serve(site, changed),
+  // opens the page with something changed, until this is true in it. first: done in the page before all else. -> what it says, and what it loaded
+  const visit = async (changed, until, first = () => {}) => {
+    const { address, server, sent } = await serve(site, changed),
       page = await (await browser.newContext({ viewport: { width: 1180, height: 820 } })).newPage();
+    await page.addInitScript(first);
     await page.goto(address);
     const there = await page.waitForFunction(until, null, { timeout: 60000 }).then(
         () => true,
@@ -44,7 +45,7 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
       );
     await page.context().close();
     server.close();
-    return [there, says.replace(/\s+/g, ' ').trim()];
+    return [there, says.replace(/\s+/g, ' ').trim(), sent.files];
   };
   const sorry = () => !document.querySelector('main#sorry').hidden && !document.querySelector('main#sorry button').hidden, // one can try again
     open = () => document.documentElement.dataset.ready === 'home' && document.getElementById('line').className === 'wrong',
@@ -62,6 +63,17 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
     [there, says] = await visit({ [`${part}/`]: null }, lives);
     check(`without ${part} somebody lives there all the same`, there, says);
   }
+  const refused = () => !document.querySelector('main#sorry').hidden,
+    gpu = (value) => `Object.defineProperty(Navigator.prototype, 'gpu', { get: () => (${value}) })`;
+  let loaded;
+  [there, says, loaded] = await visit({}, refused, { content: gpu('undefined') });
+  check(
+    'without WebGPU it says which browsers have it, and loads no other part',
+    there && /no WebGPU.*Safari/.test(says) && !loaded.some((f) => !f.startsWith('NeuralStudio/')),
+    says,
+  );
+  [there, says] = await visit({}, refused, { content: gpu('{ requestAdapter: async () => null }') });
+  check('without a graphics card it says that', there && says.includes('no graphics card'), says);
   await browser.close();
   process.exit(bad ? 1 : 0);
 })().catch((e) => {

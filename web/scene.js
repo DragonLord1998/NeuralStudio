@@ -11,10 +11,8 @@ const LOOKS = ['head', 'hand_l', 'hand_r', 'foot_l', 'foot_r']; // where one see
 
 export class Scene {
   static async create(canvas) {
-    if (!navigator.gpu) throw Error('no webgpu');
-    const card = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-    if (!card) throw Error('no webgpu');
-    const it = new Scene(),
+    const card = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), // start.js has seen that there is one
+      it = new Scene(),
       format = navigator.gpu.getPreferredCanvasFormat(),
       device = await card.requestDevice(),
       context = canvas.getContext('webgpu');

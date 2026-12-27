@@ -2,9 +2,9 @@
 
 One app that puts the whole Neural series together: a character that lives, breathes, dresses and is at home.
 
-**[Open the studio](https://dragonlord1998.github.io/NeuralStudio/)**: it runs in the browser alone. Nothing is installed, and nothing leaves the device. The controls are made for fingers as well as for a mouse; on a real iPad it has not been tried yet.
+**[Open the studio](https://dragonlord1998.github.io/NeuralStudio/)**: it runs in the browser alone. Nothing is installed, and nothing leaves the device. The controls are made for fingers as well as for a mouse; on a real iPad or phone it has not been tried yet.
 
-It needs WebGPU: a current Chrome, Edge or Safari (from iPadOS, iOS and macOS 26 on).
+It needs WebGPU. Chrome and Edge have it on computers and Android, Safari on a Mac from version 26 on, Firefox on Windows, and on an iPad or iPhone every browser from system version 26 on. In any other browser the page says so.
 
 - Tap a thing and choose what to do with it. Alex walks there, opens the doors on the way, and does it.
 - Tap the floor, and Alex goes there.
@@ -68,14 +68,15 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser
-node tests/parts.js                     # nothing of the other parts is in the site, and what the page says when one of them is gone
+node tests/touch.js                     # one finger and two, on a tablet and a phone
+node tests/parts.js                     # nothing of the other parts is in the site, and what the page says when one of them or WebGPU is missing
 ```
 
 As every part is loaded live, the first question when something looks wrong is which commit of it is there. `python -m neuralstudio.parts` prints that for the folders beside this one, together with the commits the studio was tested with last ([docs/tested-with.txt](docs/tested-with.txt)).
 
 ## Still open
 
-- Tried in Chromium on Linux only, with a mouse and simulated fingers. Safari, an iPad and phones have not been tried.
+- Tried on Linux only: in Chromium with a mouse and simulated fingers, and in Firefox 162, where WebGPU has to be switched on by hand. Safari, an iPad and phones have not been tried.
 - The first visit is a large download. The flat and Alex can be seen before all of it is there.
 - When Alex is pushed around, a slow processor cannot keep up; then everything goes a little slower instead of jerking.
 - Soft parts do not feel hands, seats or beds yet, they only hang and swing.
