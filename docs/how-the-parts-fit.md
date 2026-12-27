@@ -11,9 +11,9 @@ Metres, seconds, radians, y up, the common pose and the roles of [formats.md](ht
  studio.js   what is set, what happens     worker.js      starts Python, thirty moments a second
  sheets.js   the five sheets               inside.py      text and bytes in and out
  touch.js    fingers and keys              world.py       one character at home
- scene.js    one picture: home, person     errand.py      walk, use, get up again
- person.js   the skin of the .glb          day.py         what to do when left alone
- world.js    messages, bones in between    nce, neuralhome, neuralbody.breath
+ scene.js    one picture: home, person     nce, neuralhome, neuralbody.breath
+ person.js   the skin of the .glb
+ world.js    messages, bones in between
 
                                            second worker, of NeuralBody
                                            flesh_worker.js   soft parts and breath under the skin
@@ -62,14 +62,14 @@ News are pairs of a dict with `t` and bytes or `None`:
 | `want` | a file is needed; `world.give(file, bytes)` brings it |
 | `note`, `wrong` | something for people, something for programmers |
 
+## NeuralHome, in the worker
+
+`Resident(flat, engine, load, tell)` lives there: it walks round things and through doors, uses them, gets up again before anything else is done, and finds something to do when left alone (`docs/character.md` there). The world hands on what the page asks for, and brings the movements (`World.load`): one that was made to measure if there is one, else the ready one of that name. `Play` in `world.py` is an errand of the studio's own, for a movement out of the list.
+
 ## NeuralCharacterEngine, in the worker
 
 `Engine(character)`, `step(dt)`, `play`, `walk`, `push`, `hold`, `pull`, `lead`, `let_go`, `look`, `touch`, `boxes`, `matrices`, `events`.
 
-- `boxes` takes seven numbers a row. `Flat.boxes()` gives eight, the last is a rounding that the engine does not know; the studio leaves it out.
-- `engine.walk` goes in straight lines and stops at a box. The way round things comes from `Flat.way`, and along such a way the studio gives no boxes at all.
-- `Flat.way` takes every door as open, so somebody has to open it: the errand does, 1.5 m ahead. One that swings towards whoever comes opens sooner, and whoever stands in its arc steps back first (`measure.swings`, `Errand.make_room`). The front door is used from inside its arc: with the hand on it, it only moves a little, and the rest of the way when nobody is in between.
-- While sitting down on a chair that is then drawn to the table the studio moves `engine.spot` together with the chair. The engine has no function for that.
 - In the browser the engine brings its own stand-ins for MuJoCo's Python package and for SciPy, and does its two slowest pieces in JavaScript (`docs/browser.md` there). The worker loads them like everything else of the engine.
 
 ### Pushes, and the way up again
@@ -78,8 +78,8 @@ A swipe over the figure is a `push`; how strong follows from the speed of the fi
 
 - `push` takes one `way` or a list of them. The buttons send three, away from the eye and to both sides, and the world takes the one with the most free floor (`World.freest`), so that nobody is thrown into the sideboard when there is room beside it.
 - The engine plans the way up by itself, in small pieces while somebody lies there: two seconds at least, 3.2 at most, after they have come to rest.
-- Walls and furniture come to the engine as boxes, before every push and while somebody walks (`World.surround`). It keeps to what is near by itself, and whoever falls onto a sofa or a table slides down.
-- Pushed against furniture somebody could step and be pushed back by it for half a minute. After 2.5 s of that the first quiet moment with both feet on the floor counts as balance (`World.stumble`), and `World.tidy` leads out of whatever they stand in.
+- Walls and furniture come to the engine as boxes, before every push and while somebody walks (`Resident.surround`). It keeps to what is near by itself, and whoever falls onto a sofa or a table slides down.
+- Pushed against furniture somebody could step and be pushed back by it for half a minute. After 2.5 s of that the first quiet moment with both feet on the floor counts as balance (`World.stumble`), and the `Resident` leads out of whatever they stand in.
 
 ### A quick start
 
@@ -89,7 +89,7 @@ Python reads and compiles its library each time it starts: eight seconds on a sl
 
 ## NeuralMotion, when the site is built
 
-A seat has a height and a tap a place, so `tools/movements.py` makes a movement for each character and each use of each home. `neuralstudio/measure.py` says from where the thing is seen and names the file. Where one is missing, the ready movement of that name is played: it begins a little beside, so that it ends on the seat (`Errand.fitting`), and is mirrored where the pillow lies on the right, because they all lie down with the head to the left.
+A seat has a height and a tap a place, so `tools/movements.py` makes a movement for each character and each use of each home. `needs` of NeuralHome says from where the thing is seen, and `people.file_name` names the file. Where one is missing, the ready movement of that name is played: it begins a little beside, so that it ends on the seat (NeuralHome does that), and is mirrored where the pillow lies on the right, because they all lie down with the head to the left.
 
 `from neuralmotion import library` gives a function, not the module of that name; the tools import `neuralmotion.library` by its full name.
 
@@ -112,7 +112,6 @@ home.drawClear(pass); // glass and water
 - `home.phase(thing, what, 'in' | 'loop' | 'out' | 'once')` moves what belongs to a use: the blanket opens and covers, a cushion comes under the head. The page calls it when the world says so.
 - `Eye` of NeuralHome is the camera: `eye.watch(thing, what, phase)` with the same words, `eye.step(dt, low)` in every picture; `low` while the engine says that somebody falls, lies on the floor or gets up.
 - What hair can lie on comes from `home.surfaces` and goes to `character.values({ boxes, floor })`, again whenever the home says `surfaces`.
-- The cushions of the large bed belong to its mesh and cannot be moved, so whoever sleeps there lies 12 cm further down (`Errand.fitting`).
 - `character.eyes({ closed: 1 })` closes the eyes and `blink: true` lets them blink. The studio closes them for as long as somebody sleeps: the world says `asleep` after four seconds in bed without a touch, and breathes nine times a minute then.
 - Being held counts more than an errand on its way: wherever one takes hold of somebody who walks, they come along by the nearer hand (`World.do_take`), and a press close beside them is enough (`Touch.meets`).
 - `home.carry(name, matrix)` shows what is held. `neuralstudio/held.py` works out the matrix from the hands.
@@ -133,14 +132,11 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 |---|---|---|
 | An end to stepping against furniture | `World.stumble` | NeuralCharacterEngine |
 | A movement played backwards or mirrored | `people.backwards`, `people.mirrored` | NeuralCharacterEngine (`Motion`) |
-| A movement whose place moves along, for a chair that is drawn to the table | `Errand.slide`, sets `engine.spot` | NeuralCharacterEngine |
-| Boxes with eight numbers: the engine takes seven | `World.surround` | NeuralCharacterEngine |
 | Rules and ready movements with the same name `library` | `tools/movements.py`, `tools/index.py` | NeuralMotion |
-| Ready movements that begin beside the seat, or lie with the head to the wrong side | `Errand.fitting` | NeuralMotion |
-| The arc of a door, and where to stand out of it | `measure.swings`, `measure.out_of_the_arc` | NeuralHome |
-| Movements made to measure, and the list of all movements | `tools/movements.py`, `tools/index.py`, `neuralstudio/measure.py` | NeuralMotion |
+| A ready movement for whoever lies with the head to the other side | `World.load`, `people.mirrored` | NeuralMotion |
+| Movements made to measure, and the list of all movements | `tools/movements.py`, `tools/index.py` | NeuralMotion |
 
-What stays here, because it needs two parts at once: the way round things (NeuralHome) that the engine walks along, doors that are opened on that way, movements made to measure for a seat, what a hand holds and where, the camera, the direction of a push by the free floor, blending skins between two moments in step with the bones, and starting Python from a kept memory.
+What stays here, because it needs two parts at once: which movement is loaded for a wish of the home, what a hand holds and where, the direction of a push by the free floor, and starting Python from a kept memory.
 
 ## Not here yet
 

@@ -38,10 +38,10 @@ def write(folder):
 
 def holes(index, homes):
     """what the plans of these homes ask for and nobody can do: {name of the movement: a thing that needs it}"""
-    from neuralstudio import measure
+    from neuralhome import needs
 
     known = {*index["ready"], *index["like"], *FAR_OFF}
-    return {w["clip"]: t["name"] for h in homes for t in h["things"] for u in t["uses"] for _, w in measure.of_use(u) if w["clip"] not in known}
+    return {w["clip"]: t["name"] for h in homes for t in h["things"] for u in t["uses"] for _, w in needs(u) if w["clip"] not in known}
 
 
 if __name__ == "__main__":

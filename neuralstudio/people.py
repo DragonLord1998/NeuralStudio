@@ -1,5 +1,6 @@
-"""Movements from bytes, and the other way round."""
+"""Movements: from bytes, the other way round, and the names of those that were made to measure."""
 
+import hashlib
 import tempfile
 from pathlib import Path
 
@@ -28,3 +29,9 @@ def mirrored(m):
         about["touch"] = [dict(t, hand=swap[t["hand"]], at=[-t["at"][0], *t["at"][1:]]) for t in about["touch"]]
     bones = [r[:-1] + swap[r[-1]] if r[-2:] in ("_l", "_r") else r for r in m.bones]
     return nce.Motion(bones, m.turns * [1, -1, -1, 1], m.hips * [-1, 1, 1], m.fps, m.loop, m.name + "_mirrored", dict(m.parts), about)
+
+
+def file_name(w):
+    """of the movement that was made for a wish of NeuralHome; the same wish has the same name"""
+    text = ";".join(f"{k}={w[k]}" for k in sorted(w))
+    return f"{w['clip']}-{hashlib.sha1(text.encode()).hexdigest()[:8]}.motion.json"

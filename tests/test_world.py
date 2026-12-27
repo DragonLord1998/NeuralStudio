@@ -74,7 +74,7 @@ class Page:
         return [n for n in self.news if n["t"] == t and all(n.get(k) == v for k, v in more.items())]
 
     def phase(self, name):
-        return lambda p: bool(p.w.errand) and p.w.errand.phase == name
+        return lambda p: bool(p.w.who.errand) and p.w.who.errand.phase == name
 
     @property
     def place(self):
@@ -83,7 +83,7 @@ class Page:
     @property
     def hips(self):
         w = self.w
-        return w.engine.places[w.c.roles["hips"]] + [0, w.lift, 0]
+        return w.engine.places[w.c.roles["hips"]] + [0, w.who.lift, 0]
 
 
 class Uses(unittest.TestCase):
@@ -95,7 +95,7 @@ class Uses(unittest.TestCase):
 
     def leave(self, page):
         page.w.say(dict(do="stop"))
-        self.assertTrue(page.go(25, lambda p: not p.w.errand and p.w.engine.state == "standing"), "does not get up again")
+        self.assertTrue(page.go(25, lambda p: not p.w.who.errand and p.w.engine.state == "standing"), "does not get up again")
 
     def near(self, page, stand, far=0.12):
         x, z, _ = page.place
@@ -132,7 +132,7 @@ class Uses(unittest.TestCase):
         p = Page()
         p.w.say(dict(do="use", thing="book_hall", what="read"))
         self.assertTrue(p.go(60, p.phase("loop")))
-        self.assertEqual(p.w.errand.holds, "book_hall")
+        self.assertEqual(p.w.who.errand.holds, "book_hall")
         at = p.bones[-1][:, 3] + p.bones[-1][:, :3] @ [0, 0.015, 0]
         hand = p.w.engine.places[p.w.c.roles["hand_r"]]
         self.assertLess(np.linalg.norm(at - hand), 0.16)
@@ -143,9 +143,9 @@ class Uses(unittest.TestCase):
     def test_steps_into_the_bath_and_out(self):
         p = Page()
         self.use(p, "bathtub", "shower")
-        self.assertAlmostEqual(p.w.lift, 0.125, places=3)
+        self.assertAlmostEqual(p.w.who.lift, 0.125, places=3)
         self.leave(p)
-        self.assertAlmostEqual(p.w.lift, 0.0, places=3)
+        self.assertAlmostEqual(p.w.who.lift, 0.0, places=3)
         self.near(p, (-1.9, -4.43), 0.3)
 
     def test_something_short_ends_by_itself(self):
@@ -167,7 +167,7 @@ class Interrupted(unittest.TestCase):
         p.w.say(dict(do="use", thing="sofa", what="sit"))
         self.assertTrue(p.go(40, p.phase("loop")))
         p.w.say(dict(do="use", thing="basin", what="wash"))
-        self.assertTrue(p.go(60, lambda q: q.phase("loop")(q) and q.w.errand.use["thing"] == "basin"))
+        self.assertTrue(p.go(60, lambda q: q.phase("loop")(q) and q.w.who.errand.use["thing"] == "basin"))
         acts = [(n["thing"], n["phase"]) for n in p.all("act")]
         self.assertLess(acts.index(("sofa", "out")), acts.index(("basin", "in")))
 
@@ -178,7 +178,7 @@ class Interrupted(unittest.TestCase):
         chest = p.w.engine.places[p.w.c.roles["chest"]]
         p.w.say(dict(do="push", bone=int(p.w.c.roles["chest"]), at=chest.tolist(), way=[0.4, 0, 1], force=800))
         p.go(0.5)
-        self.assertIsNone(p.w.errand)
+        self.assertIsNone(p.w.who.errand)
         self.assertTrue(p.all("act", thing="basin", phase="out"), "the tap still runs")
         self.assertTrue(p.go(25, lambda q: q.w.engine.state == "standing" and not q.w.engine.settling))
         p.w.say(dict(do="walk", at=[1.0, 1.0]))
@@ -203,23 +203,23 @@ class Interrupted(unittest.TestCase):
             p.w.give(f, b"no movement")
         p.go(0.5)
         self.assertTrue(p.all("note"))
-        self.assertIsNone(p.w.errand)
+        self.assertIsNone(p.w.who.errand)
 
 
 class Alone(unittest.TestCase):
     def test_finds_something_to_do(self):
         p = Page(seed=4)
         p.w.say(dict(do="live", on=True))
-        self.assertTrue(p.go(20, lambda q: q.w.errand is not None))
-        self.assertTrue(p.go(60, lambda q: q.w.errand and q.w.errand.phase in ("loop", "once")))
+        self.assertTrue(p.go(20, lambda q: q.w.who.errand is not None))
+        self.assertTrue(p.go(60, lambda q: q.w.who.errand and q.w.who.errand.phase in ("loop", "once")))
         p.w.say(dict(do="live", on=False))
-        self.assertTrue(p.go(40, lambda q: q.w.errand is None))
+        self.assertTrue(p.go(40, lambda q: q.w.who.errand is None))
 
     def test_a_movement_on_the_spot(self):
         p = Page()
         p.w.say(dict(do="play", name="wave", loop=False))
         self.assertTrue(p.go(3, lambda q: q.w.engine.state == "playing"))
-        self.assertTrue(p.go(20, lambda q: q.w.engine.state == "standing" and not q.w.errand))
+        self.assertTrue(p.go(20, lambda q: q.w.engine.state == "standing" and not q.w.who.errand))
         p.w.say(dict(do="play", name="squat", loop=True, speed=1.5, blend=0.3))
         p.go(12)
         self.assertEqual(p.w.engine.state, "playing")
@@ -290,9 +290,9 @@ class Doors(unittest.TestCase):
         for what, end in (("open", 1.0), ("close", 0.0)):
             p.w.say({"do": "use", "thing": "door_front", "what": what})
             begun = p.time
-            self.assertGreater(self.room(p, "door_front", 60, lambda p: not p.w.errand and p.time > begun + 1), 0.2)
-            self.assertIsNone(p.w.errand)
-            self.assertEqual(p.w.parts["door_front", "leaf"], end)
+            self.assertGreater(self.room(p, "door_front", 60, lambda p: not p.w.who.errand and p.time > begun + 1), 0.2)
+            self.assertIsNone(p.w.who.errand)
+            self.assertEqual(p.w.who.parts["door_front", "leaf"], end)
         self.assertFalse(p.all("note"))
 
     def test_waits_for_a_door_that_opens_towards_it(self):
@@ -310,19 +310,19 @@ class Pushes(unittest.TestCase):
 
     def push(self, p, way, force, bone="chest"):
         j = int(p.w.c.roles[bone])
-        p.w.say(dict(do="push", bone=j, at=(p.w.engine.places[j] + [0, p.w.lift, 0]).tolist(), way=way, force=force))
+        p.w.say(dict(do="push", bone=j, at=(p.w.engine.places[j] + [0, p.w.who.lift, 0]).tolist(), way=way, force=force))
         seen, end = {}, p.time + 25
-        while p.time < end and not (p.w.engine.state == "standing" and seen and not p.w.errand):
+        while p.time < end and not (p.w.engine.state == "standing" and seen and not p.w.who.errand):
             p.go(1 / 30)
             seen[p.w.engine.state] = seen.get(p.w.engine.state, 0) + 1 / 30
-        self.assertTrue(p.go(15, lambda q: q.w.engine.state == "standing" and not q.w.errand and q.w.stood > 1.6), "stands in the way")
+        self.assertTrue(p.go(15, lambda q: q.w.engine.state == "standing" and not q.w.who.errand and q.w.who.stood > 1.6), "stands in the way")
         return seen
 
     def test_light_and_strong(self):
         for who in ("alex", "sam"):
             with self.subTest(who):
                 p = Page(who)
-                p.w.live = False
+                p.w.who.live(False)
                 p.go(1)
                 seen = self.push(p, [0.2, 0, 1], 200)
                 self.assertTrue({"stepping", "balancing"} & set(seen))
@@ -337,7 +337,7 @@ class Pushes(unittest.TestCase):
         way, at = [0.02852057432678691, -0.0021390313982203903, 0.2646062913766632], [1.7009377306175038, 1.252092018414228, 1.636810709003366]
         for wait in (4.0, 4.1, 4.3):  # each of them took 18 seconds and more; to the last digit, as the smallest difference grows
             p = Page()
-            p.w.live = False
+            p.w.who.live(False)
             p.go(wait)
             p.w.say(dict(do="push", bone=int(p.w.c.roles["chest"]), at=at, way=way, force=157.45835904195008))
             fastest, before, began = 0.0, p.w.engine.places.copy(), p.time
@@ -370,7 +370,7 @@ class Pushes(unittest.TestCase):
 
     def test_nobody_hangs_over_things_or_lies_in_them(self):
         p = Page()
-        p.w.live = False
+        p.w.who.live(False)
         against = [("plant_big", (-1.0, -0.4)), ("plant_balcony", (-1.0, 0.0)), ("armchair", (0.8, 0.7)), ("coffee_table", (0.9, 0.8))]
         against += [("worktop_n", (0.0, 1.7)), ("bedside_n", (0.7, 0.0)), ("tv_board", (-1.2, -0.8)), ("dining_table", (-1.7, 0.0))]
         hang = []
@@ -403,7 +403,7 @@ class Breath(unittest.TestCase):
     def test_faster_and_deeper_after_effort_and_calm_again(self):
         p = Page()
         w = p.w
-        w.live = False
+        w.who.live(False)
         p.go(5)
         calm = w.lungs.pace
         self.assertIn(round(calm[0]), range(9, 18))  # a minute
@@ -422,7 +422,7 @@ class Breath(unittest.TestCase):
     def test_goes_in_and_out_and_as_much_as_asked(self):
         p = Page()
         w = p.w
-        w.live = False
+        w.who.live(False)
 
         def most(seconds):
             air = [w.lungs.litres for _ in range(int(seconds * 30)) if p.go(1 / 30) is not None]
@@ -467,8 +467,8 @@ class Bed(unittest.TestCase):
         w.say(dict(do="look", at=[-3.5, 1.5, 0.5]))
         w.say(dict(do="use", thing="bed", what="lie"))
         self.assertTrue(p.go(60, p.phase("loop")))
-        self.assertFalse(w.asleep)
-        self.assertTrue(p.go(6, lambda q: q.w.asleep))
+        self.assertFalse(w.who.asleep)
+        self.assertTrue(p.go(6, lambda q: q.w.who.asleep))
 
         def breaths(seconds):
             n, was = 0, w.lungs.phase
@@ -480,11 +480,11 @@ class Bed(unittest.TestCase):
         self.assertIn(round(breaths(40)), range(6, 12))  # in a minute
         w.say(dict(do="touch", bone=head, at=w.engine.places[head].tolist()))
         p.go(0.2)
-        self.assertFalse(w.asleep)
+        self.assertFalse(w.who.asleep)
         self.assertEqual([n["on"] for n in p.all("asleep")], [True, False])
-        self.assertTrue(p.go(8, lambda q: q.w.asleep))
+        self.assertTrue(p.go(8, lambda q: q.w.who.asleep))
         w.say(dict(do="stop"))
-        self.assertTrue(p.go(1, lambda q: not q.w.asleep))
+        self.assertTrue(p.go(1, lambda q: not q.w.who.asleep))
 
 
 class Held(unittest.TestCase):
@@ -493,7 +493,7 @@ class Held(unittest.TestCase):
     def take(self, p, role, way=(0.0, 0.0, 0.0), seconds=0.0):
         w = p.w
         j = int(w.c.roles[role])
-        at = w.engine.places[j] + [0, w.lift, 0]
+        at = w.engine.places[j] + [0, w.who.lift, 0]
         w.say(dict(do="take", bone=j, at=at.tolist()))
         for k in range(int(seconds * 30)):
             w.say(dict(do="to", at=(at + np.multiply(way, min(1, k / 30))).tolist()))
@@ -507,7 +507,7 @@ class Held(unittest.TestCase):
                 self.assertTrue(p.go(5, lambda q: q.w.engine.state == "walking"))
                 p.go(0.5)
                 self.take(p, role, (0.5, 0, 0), 2)
-                self.assertIsNone(p.w.errand)
+                self.assertIsNone(p.w.who.errand)
                 self.assertEqual(p.w.engine.state, "led")
                 p.w.say(dict(do="free"))
                 self.assertTrue(p.go(20, lambda q: q.w.engine.state == "standing" and not q.w.engine.busy))
@@ -520,7 +520,7 @@ class Held(unittest.TestCase):
         self.assertTrue(p.go(60, p.phase("loop")))
         chest = int(p.w.c.roles["chest"])
         p.w.say(dict(do="push", bone=chest, at=p.w.engine.places[chest].tolist(), way=[1, 0, 0.2], force=260))
-        out = lambda q: q.w.engine.state == "standing" and not q.w.errand and not q.w.within and q.w.lift == 0  # noqa: E731
+        out = lambda q: q.w.engine.state == "standing" and not q.w.who.errand and not q.w.who.within and q.w.who.lift == 0  # noqa: E731
         self.assertTrue(p.go(60, lambda q: out(q) and q.time > 5))
         p.go(3)
         near = p.w.flat.near(p.place[:2])

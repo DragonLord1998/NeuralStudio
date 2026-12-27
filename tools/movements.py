@@ -25,7 +25,8 @@ from neuralstudio import parts  # noqa: E402
 
 parts.python_parts()
 import nce  # noqa: E402
-from neuralstudio import measure, people  # noqa: E402
+from neuralhome import needs  # noqa: E402
+from neuralstudio import people  # noqa: E402
 
 FPS = 30
 body = None
@@ -77,8 +78,8 @@ def jobs(plan, folder):
     wishes = {}
     for t in plan["things"]:
         for u in t["uses"]:
-            for _, w in measure.of_use(u):
-                wishes[measure.file_name(w)] = w
+            for _, w in needs(u):
+                wishes[people.file_name(w)] = w
     # seats first: there a movement that does not fit is seen most
     order = sorted(wishes.items(), key=lambda i: ("seat" not in i[1], i[0]))
     return [(w, str(folder / n)) for n, w in order if not (folder / n).exists()]

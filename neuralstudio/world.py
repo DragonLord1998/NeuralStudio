@@ -14,22 +14,16 @@ import math
 
 import nce
 import numpy as np
+from neuralhome import LATER, Broken, Resident
 
-from . import held, measure, people
-from .day import PAUSE, Day
-from .errand import Broken, Errand
+from . import held, people
 
 FAR = 50.0  # metres: nothing in a home is further away
 HARDEST = 900.0  # newtons
 SLOWEST, FASTEST = 0.25, 3.0  # times the usual speed of a movement
-ALONE = 6.0  # seconds after the last touch until somebody who lives here goes on with the day
-SLEEPS = ("bed_sleep", "sleep_side", "sleep_restless")
 READY = "../NeuralMotion/motions"  # seen from the studio; what was made to measure lies in the studio's own `moves`
-DROWSY = 4.0  # seconds until somebody who lies there and is left alone falls asleep
 STUMBLES, QUIET = 2.5, 0.3  # seconds, and metres a second
 FREE = 1.8  # metres of floor that somebody needs who is pushed
-STANDS = 1.5  # seconds until it steps out of something it was pushed into
-REACH = 2.2  # metres: furniture further away cannot be bumped into
 SEES = 4.5  # metres: so close a visitor is looked at
 EFFORT = 4  # how hard the joints work changes slowly: it is looked at in every so many moments
 
@@ -69,12 +63,7 @@ class World:
         self.out, self.files, self.asked = [], {}, set()
         self.engine = nce.Engine(self.c, effort_every=EFFORT)
         self.lungs = Lungs and Lungs(self.engine)
-        self.day, self.live, self.wait, self.evening = Day(seed), False, 0.0, False
-        self.errand = self.after = None
-        self.lift, self.lowering, self.within = 0.0, None, None  # the floor under its feet; the use of the bath that it stands in
-        self.time, self.dt, self.heard, self.told = 0.0, 1 / 30, [], None
-        self.alone, self.stood, self.took = 0.0, 0.0, None
-        self.lies, self.asleep = 0.0, False
+        self.time, self.dt, self.told, self.took = 0.0, 1 / 30, None, None
         self.visitor, self.glance, self.meets = None, 0.0, True
         self.moments = 0
         self.stumbling = 0.0
@@ -84,6 +73,7 @@ class World:
         self.engine.place(*home.start)
         known = {*index["ready"], *index["like"]}
         self.missing = {(u["thing"], u["do"]) for u in home.uses if u["clip"] not in known}  # nobody has made a movement for that yet
+        self.who = Resident(home, self.engine, self.load, self.tell, self.missing, seed)
         self.tell(
             t="hello",
             missing=sorted(self.missing),
@@ -121,58 +111,45 @@ class World:
             return False
 
     def do_use(self, m):
-        u = self.flat.use(str(m.get("thing")), str(m.get("what")))
-        if not u or (u["thing"], u["do"]) in self.missing:
-            raise Wrong("that cannot be done here")
-        self.alone = 0.0
-        self.start(lambda: Errand(self, u))
+        self.who.use(str(m.get("thing")), str(m.get("what")))
 
     def do_walk(self, m):
-        at = place(m, size=2)
-        self.alone = 0.0
-        near = self.flat.near(at)
-        self.start(lambda: Errand(self, spot=(float(near[0]), float(near[1]))))
+        self.who.walk(place(m, size=2))
 
     def do_stop(self, m):
-        self.alone = 0.0
-        self.start(None)
-        if not self.errand and not self.engine.busy:
-            self.engine.play(None)
+        self.who.stop()
 
     def do_live(self, m):
-        self.live = bool(m.get("on"))
-        self.wait = 0.5
-        if not self.live and self.errand and self.errand.long is not None:
-            self.do_stop(m)
+        self.who.live(bool(m.get("on")))
 
     def do_breathe(self, m):
         if self.lungs:
             self.lungs.much = number(m, "much", 0, 2)
 
     def do_day(self, m):
-        self.evening = bool(m.get("evening"))
+        self.who.evening = bool(m.get("evening"))
 
     def do_part(self, m):
         """a door, a tap or a lamp was moved in the page"""
-        self.parts[str(m.get("thing"))[:40], str(m.get("part"))[:40]] = number(m, "to", -10, 10)
+        self.who.parts[str(m.get("thing"))[:40], str(m.get("part"))[:40]] = number(m, "to", -10, 10)
 
     def do_play(self, m):
         name = m.get("name")
         if name not in self.index["ready"] and name not in nce.moves.ALL:
             raise Wrong("there is no such movement")
-        self.alone = 0.0
+        self.who.touched()
         want = dict(
             name=name,
             loop=bool(m.get("loop")),
             speed=number(m, "speed", SLOWEST, FASTEST, 1.0),
             blend=number(m, "blend", 0.1, 3.0, 0.8),
         )
-        self.start(lambda: Play(self, want))
+        self.who.start(lambda: Play(self, want))
 
     def do_pace(self, m):
         """speed and blending of the movement that is playing now"""
-        if isinstance(self.errand, Play):
-            self.errand.want |= dict(
+        if isinstance(self.who.errand, Play):
+            self.who.errand.want |= dict(
                 speed=number(m, "speed", SLOWEST, FASTEST, 1.0), blend=number(m, "blend", 0.1, 3.0, 0.8), loop=bool(m.get("loop"))
             )
 
@@ -190,9 +167,9 @@ class World:
         force = number(m, "force", 0, HARDEST)
         if np.linalg.norm(way) < 1e-6:
             raise Wrong("a push needs a direction")
-        self.alone = 0.0
-        self.surround()
-        self.engine.push(self.bone(m), place(m) - [0, self.lift, 0], way / np.linalg.norm(way) * force)
+        self.who.touched()
+        self.who.surround()
+        self.engine.push(self.bone(m), place(m) - [0, self.who.lift, 0], way / np.linalg.norm(way) * force)
 
     def freest(self, ways):
         """the direction in which the most floor is free, as far as somebody needs it who falls; of several alike the first"""
@@ -206,21 +183,21 @@ class World:
         return max(ways, key=free)
 
     def do_touch(self, m):
-        self.alone = 0.0
-        self.engine.touch(self.bone(m), place(m) - [0, self.lift, 0])
+        self.who.touched()
+        self.engine.touch(self.bone(m), place(m) - [0, self.who.lift, 0])
 
     def do_take(self, m):
         """A hand is led, everything else is pulled. Whoever walks comes along by the nearer hand, wherever one takes hold of them, and forgets
         where they were going. A light pull at somebody who sits or does something ends nothing"""
-        b, at, e = self.bone(m), place(m) - [0, self.lift, 0], self.engine
-        self.alone = 0.0
-        side, u = self.arm.get(b), self.errand and self.errand.sits and self.errand.use
+        b, at, e = self.bone(m), place(m) - [0, self.who.lift, 0], self.engine
+        self.who.touched()
+        side, u = self.arm.get(b), self.who.errand and self.who.errand.sits and self.who.errand.use
         hands = {s: e.places[self.c.roles[f"hand_{s}"]] for s in "lr"}
         if not side and e.walker.on and not e.settling:
             side = min("lr", key=lambda s: np.linalg.norm(hands[s] - at))
-        self.surround()
-        if side and not e.busy and not self.within and not (u and u.get("lie")):
-            self.drop()
+        self.who.surround()
+        if side and not e.busy and not self.who.within and not (u and u.get("lie")):
+            self.who.drop()
             self.took = side, hands[side] - at
             e.lead(side, hands[side])
         else:
@@ -229,7 +206,7 @@ class World:
 
     def do_to(self, m):
         if self.took:
-            at = place(m) - [0, self.lift, 0]
+            at = place(m) - [0, self.who.lift, 0]
             side, away = self.took
             if side:
                 self.engine.lead(side, at + away)
@@ -247,9 +224,7 @@ class World:
 
     def do_place(self, m):
         """to the beginning, when something is stuck"""
-        self.drop()
-        self.lift, self.lowering, self.within = 0.0, None, None
-        self.engine.place(*self.flat.start)
+        self.who.begin()
 
     # ---- files ----
     def want(self, file):
@@ -270,7 +245,7 @@ class World:
 
     def candidates(self, w):
         """where a movement may lie, the best one first"""
-        name, made = measure.file_name(w), self.index["made"]
+        name, made = people.file_name(w), self.index["made"]
         for who in (self.name, *made):
             if name in made.get(who, ()):
                 yield f"moves/{who}/{name}"
@@ -279,140 +254,27 @@ class World:
         if clip:
             yield f"{READY}/{clip}.motion.json"
 
-    def fetch_ahead(self, w):
-        for file in self.candidates(w):
-            self.want(file)
-            break
-
     def load(self, w):
         for file in self.candidates(w):
             self.want(file)
-            while file in self.asked:
-                yield
+            if file in self.asked:
+                return LATER
             if m := self.files.get(file):
                 if file.startswith(READY) and w.get("head") == "right":  # they all lie down with the head to the left
                     m = people.mirrored(m)
                 return people.backwards(m) if file.startswith(READY) and w.get("reverse") else m
         return None
 
-    # ---- errands ----
-    def start(self, make):
-        """the next thing to do; what goes on now comes to its end first"""
-        self.wait = 0.0
-        now = self.errand
-        if now and now.sits and not self.engine.busy:
-            now.leaving, self.after = True, make
-            return
-        same = isinstance(now, Play) and make is not None
-        self.drop(quiet=same)
-        self.after = make
-
-    def drop(self, quiet=False):
-        """breaks off what it does"""
-        now, self.errand, self.after = self.errand, None, None
-        if now:
-            now.run.close()
-            if not quiet:
-                self.tell(t="doing", phase=None)
-
-    def lift_to(self, y):
-        self.lowering = y
-
-    def go_on(self):
-        """one moment of the errand"""
-        if not self.errand and self.after and not self.engine.busy:
-            make, self.after = self.after, None
-            self.errand = make()
-        if not self.errand:
-            return
-        try:
-            next(self.errand.run)
-            return
-        except StopIteration:
-            pass
-        except Broken as why:
-            if str(why):
-                self.tell(t="note", text=str(why))
-            self.engine.then = None
-        self.errand = None
-        self.wait = self.day.dice.uniform(*PAUSE)
-        self.tell(t="doing", phase=None)
-
-    def tidy(self):
-        """After a push it may stand where nobody stands: in the bath, or half in a table. Then it comes out by itself"""
-        e = self.engine
-        x, z, _ = e.place_and_heading
-        if self.within and (e.busy or not self.errand):
-            t = self.flat.things[self.within["thing"]]
-            c, s, dx, dz = math.cos(t["turn"]), math.sin(t["turn"]), x - t["at"][0], z - t["at"][2]
-            out = abs(c * dx - s * dz) > t["size"][0] / 2 + 0.1 or abs(s * dx + c * dz) > t["size"][2] / 2 + 0.1
-            self.lift_to(0.0 if out else self.within["step"]["y"])
-            if out:  # it has fallen over the edge
-                self.within = None
-        if self.errand or self.after or self.took or e.busy or e.settling or e.walker.on or e.state != "standing":
-            self.stood = 0.0
-            return
-        self.stood += self.dt
-        if self.stood < STANDS:
-            return
-        near = self.flat.near((x, z))
-        if self.within or math.hypot(near[0] - x, near[1] - z) > 0.12:
-            if self.within:
-                near = self.within["step"]["stand"]
-            self.errand = Errand(self, spot=(float(near[0]), float(near[1])))
-
-    def choose(self):
-        """somebody who lives here and was left alone does what there is to do"""
-        e = self.engine
-        if not self.live or self.errand or self.after or e.busy or self.took or self.alone < ALONE:
-            return
-        self.wait -= self.dt
-        if self.wait > 0:
-            return
-        x, z, _ = e.place_and_heading
-        found = self.day.next(self.possible(), self.evening, self.flat.room_of((x, z)))
-        if found:
-            self.errand = Errand(self, found[0], long=found[1])
-        self.wait = 2.0
-
-    def possible(self):
-        """nobody showers in clothes without being asked"""
-        return [u for u in self.flat.uses if not u.get("step") and (u["thing"], u["do"]) not in self.missing]
-
-    def around(self, at, without=()):
-        return self.flat.boxes(at[:2], REACH, True, without)[:, :7] - [0, self.lift, 0, 0, 0, 0, 0]
-
-    def surround(self):
-        """what it could bump into from here"""
-        x, z, _ = self.engine.place_and_heading
-        without = (self.errand.use["thing"],) if self.errand and self.errand.use and self.errand.sits else ()
-        self.engine.boxes(self.around((x, z), without))
-
     def gaze(self):
         """now and then it looks at the visitor, more often when it has nothing else to do"""
         self.glance -= self.dt
         if self.glance <= 0:
-            busy = getattr(self.errand, "phase", None) not in ("go", None)
-            self.meets = self.day.dice.random() < (0.25 if busy else 0.7)
-            self.glance = self.day.dice.uniform(2, 6)
+            busy = getattr(self.who.errand, "phase", None) not in ("go", None)
+            self.meets = self.who.day.dice.random() < (0.25 if busy else 0.7)
+            self.glance = self.who.day.dice.uniform(2, 6)
         x, z, _ = self.engine.place_and_heading
-        near = self.visitor is not None and not self.asleep and math.hypot(self.visitor[0] - x, self.visitor[2] - z) < SEES
+        near = self.visitor is not None and not self.who.asleep and math.hypot(self.visitor[0] - x, self.visitor[2] - z) < SEES
         self.engine.look(self.visitor if near and self.meets else None)
-
-    def rest(self):
-        """falls asleep in bed, and wakes when it gets up or is touched"""
-        now = self.errand
-        in_bed = getattr(now, "phase", None) == "loop" and now.use and now.use["clip"] in SLEEPS
-        self.lies = self.lies + self.dt if in_bed else 0.0
-        asleep = min(self.lies, self.alone) > DROWSY
-        if asleep != self.asleep:
-            self.asleep = asleep
-            if self.lungs:
-                self.lungs.asleep = asleep
-            self.tell(t="asleep", on=asleep)
-
-    def while_using(self, u):
-        """what a thing does to whoever uses it"""
 
     # ---- a moment ----
     def step(self, dt):
@@ -420,22 +282,14 @@ class World:
         e = self.engine
         self.dt = dt = min(max(float(dt), 1e-3), 0.05)
         self.time += dt
-        self.alone += dt
-        self.tidy()
-        self.choose()
-        self.go_on()
-        if self.lowering is not None:
-            self.lift += np.clip(self.lowering - self.lift, -0.4 * dt, 0.4 * dt)
-            if abs(self.lift - self.lowering) < 1e-3:
-                self.lift, self.lowering = self.lowering, None
         self.moments += 1
+        self.who.held = bool(self.took)
+        self.who.step(dt)
+        if self.lungs:
+            self.lungs.asleep = self.who.asleep
         self.stumble(dt)
-        if (e.busy or e.state == "led") and self.moments % 8 == 0:
-            self.surround()
-        self.rest()
         self.gaze()
         e.step(dt)
-        self.heard = e.events
         now = dict(state=e.state, movement=e.now.motion.name if e.now else None)
         if e.events or now != self.told:
             self.told = now
@@ -458,28 +312,19 @@ class World:
 
     def pose(self):
         """how the bones lie now: bones x 12 numbers that carry the points of the file into the room, and 12 more for what it holds"""
-        e, holds = self.engine, self.errand.holds if self.errand else None
+        e, holds = self.engine, self.who.errand.holds if self.who.errand else None
         M = np.array(e.matrices, np.float32)
         head = dict(t="pose", time=round(self.time, 4), air=round(self.lungs.litres, 4) if self.lungs else 0.0)
         if holds:
             H = held.matrix(self.c, e.turns, e.places, holds, self.flat.things.get(holds))
             M = np.concatenate((M, H[None].astype(np.float32)))
             head["holds"] = holds
-        M[:, 1, 3] += self.lift
+        M[:, 1, 3] += self.who.lift
         self.out.append((head, M.astype("<f4").tobytes()))
 
     # ---- what goes out ----
     def tell(self, **m):
         self.out.append((m, None))
-
-    def part(self, thing, part, to, seconds=None):
-        """a door, a lamp: moves in the page"""
-        self.parts[thing, part] = to
-        self.tell(t="part", thing=thing, part=part, to=to, seconds=seconds)
-
-    def act(self, thing, what, phase):
-        """whatever moves of a thing while it is used"""
-        self.tell(t="act", thing=thing, what=what, phase=phase)
 
     def news(self):
         out, self.out = self.out, []
@@ -503,7 +348,7 @@ class World:
 class Play:
     """a movement on the spot, once or again and again"""
 
-    use, sits, holds, long = None, False, None, None
+    use, sits, holds, long, phase, quiet = None, False, None, None, None, True
 
     def __init__(self, world, want):
         self.w, self.want, self.leaving = world, want, False
@@ -519,7 +364,7 @@ class Play:
             e.walk((x, z), a)
             while e.walker.on:
                 yield
-        m = name if name not in w.index["ready"] else (yield from w.load(dict(clip=name)))
+        m = name if name not in w.index["ready"] else (yield from w.who.movement(dict(clip=name)))
         if m is None:
             raise Broken("This movement could not be loaded")
         w.tell(t="doing", phase="play", name=name)
@@ -541,7 +386,7 @@ class Play:
                 while usual.stay and e.now is usual:
                     yield
                 return
-            if any(n == "done" for n, _ in w.heard):
+            if any(n == "done" for n, _ in e.events):
                 if not q["loop"]:
                     return
                 e.play(m, fade=min(q["blend"], 0.6))
