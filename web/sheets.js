@@ -102,6 +102,7 @@ export const SHEETS = {
             (v) => studio.flesh(v),
           )
         : person && note('Soft parts are worked out beforehand, and only for Alex and Sam.'),
+      person?.flesh && slider('Muscles', { max: 2, step: 0.05, value: set.muscles }, (v) => studio.muscles(v)),
       slider('Breath', { max: 2, step: 0.02, value: set.breath }, (v) => studio.breathe(v)),
       breaths,
       slider('Redness', { value: set.blood }, per('blood')),

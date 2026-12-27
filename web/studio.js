@@ -41,6 +41,7 @@ class Studio {
       wet: 0,
       cold: 0,
       soft: 0.5,
+      muscles: 1, // as in life; up to 2
       breath: 1,
       loop: true,
       speed: 1,
@@ -48,7 +49,7 @@ class Studio {
       search: '',
       known: false,
     };
-    for (const k of ['who', 'home', 'light', 'live', 'iris', 'hair', 'soft', 'breath', 'loop', 'speed', 'blend', 'known'])
+    for (const k of ['who', 'home', 'light', 'live', 'iris', 'hair', 'soft', 'muscles', 'breath', 'loop', 'speed', 'blend', 'known'])
       if (typeof kept[k] === typeof this.set[k]) this.set[k] = kept[k];
     if (!(this.set.who in NAMES)) this.set.who = 'alex';
     if (!['flat', 'cabin'].includes(this.set.home)) this.set.home = 'flat';
@@ -212,12 +213,19 @@ class Studio {
       const { createFlesh } = await load('NeuralBody', 'flesh'),
         { points, normals, faces } = person.mesh,
         file = at('NeuralBody', `flesh/${who}.flesh`),
-        flesh = await createFlesh({ character: file, points, normals, faces, names: person.names, softness: times(this.set.soft) });
+        flesh = await createFlesh({
+          character: file,
+          points,
+          normals,
+          faces,
+          names: person.names,
+          softness: times(this.set.soft),
+          muscles: this.set.muscles,
+        });
       if (this.person !== person) return flesh.end();
       person.flesh = flesh;
-      const { modules, files } = await about('NeuralBody'), // what its worker has loaded
-        used = new Set([...Object.values(modules), ...(files?.worker || ['js/flesh_worker.js'])]);
-      this.more = [file, ...[...used].map((f) => at('NeuralBody', f))];
+      const { files } = await about('NeuralBody');
+      this.more = [file, ...files.worker.map((f) => at('NeuralBody', f))]; // what its worker has loaded
       if (this.stand && !this.world.shown) flesh.moment({ time: -1, bones: this.stand }); // before the first moment of the world
       if (this.shown === 'body') this.refresh();
     } catch (e) {
@@ -229,6 +237,13 @@ class Studio {
   flesh(soft) {
     this.set.soft = soft;
     if (this.person?.flesh) this.person.flesh.softness = times(soft);
+    this.keep();
+  }
+
+  // how far muscles show. The device may have no time for them; what is wished stays the same
+  muscles(much) {
+    this.set.muscles = much;
+    if (this.person?.flesh) this.person.flesh.muscles = much;
     this.keep();
   }
 

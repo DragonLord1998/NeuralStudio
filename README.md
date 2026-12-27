@@ -37,7 +37,7 @@ python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHo
 - [x] Whoever works hard breathes faster and the heart beats faster. Alex and Sam also get red, sweat after a minute or two (six times sooner than in life), and calm down again. Redness, sweat, water and cold can be added by hand
 - [x] What they use lies in the hand, with the fingers closed round it: a cup, a book that is open while they read, the broom in both hands
 - [x] The shower, the taps and the bath wet skin, hair and suit, a towel dries them, and the bath rises when somebody gets in
-- [x] Muscles tighten under the skin where a movement needs them, as long as the device has time for it
+- [x] Muscles tighten under the skin where a movement needs them, as long as the device has time for it; a slider shows more or less of them
 - [ ] Clothes: NeuralCloth moves them with PyTorch, which does not run in a browser. A version for WebGPU is being written
 
 ## How it is made

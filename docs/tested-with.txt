@@ -1,6 +1,6 @@
 NeuralCharacterEngine a489e17
 NeuralHome ac21f17
 NeuralShaders fa62140
-NeuralBody db0c771
+NeuralBody 2cfa98b
 NeuralMotion 71e2ac9
 NeuralCloth 76f4a32

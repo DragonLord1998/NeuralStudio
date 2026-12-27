@@ -140,6 +140,12 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     const [before, after] = [await hang('0.5'), await hang('1')];
     check('softer parts hang lower', after > before + 5, `${before.toFixed(1)}, then ${after.toFixed(1)} mm`);
     await page.getByLabel('Softness').fill('0.5');
+    // read at once: a device that is too slow leaves muscles out a moment later
+    const muscles = await page.getByLabel('Muscles').evaluate((slider) => {
+      const told = ['2', '1'].map((v) => ((slider.value = v), slider.dispatchEvent(new Event('input')), studio.person.flesh.muscles));
+      return [...told, studio.set.muscles];
+    });
+    check('the slider for the muscles reaches them', String(muscles) === '2,1,1', muscles.join(', '));
     await page.getByLabel('Breath').fill('1');
   }
   await page.keyboard.press('Escape');
