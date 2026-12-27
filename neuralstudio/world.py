@@ -1,0 +1,454 @@
+"""The world of one page: a character at home, moved by the engine, with errands and a life of its own.
+
+There is no network and no thread in here. Whoever runs it, a worker in the browser (web/worker.js) or a test, does three things:
+
+    world = World("alex", character_bytes, plan, index)
+    world.say({"do": "use", "thing": "sofa", "what": "sit"})     what somebody did in the page
+    world.step(1 / 30)                                           a moment passes
+    for head, data in world.news(): ...                          what the page has to know: a dict, and numbers as bytes or None
+
+Files such as movements are asked for with {"t": "want", "file": ...}; `world.give(file, bytes or None)` brings them."""
+
+import json
+import math
+
+import nce
+import numpy as np
+
+from . import held, measure, people
+from .day import PAUSE, Day
+from .errand import Broken, Errand
+
+FAR = 50.0  # metres: nothing in a home is further away
+HARDEST = 900.0  # newtons
+SLOWEST, FASTEST = 0.25, 3.0  # times the usual speed of a movement
+ALONE = 6.0  # seconds after the last touch until somebody who lives here goes on with the day
+REACH = 2.2  # metres: furniture further away cannot be bumped into
+SEES = 4.5  # metres: so close a visitor is looked at
+
+
+class Wrong(ValueError):
+    """the page asked for something that cannot be"""
+
+
+def number(m, key, low, high, usual=None):
+    v = m.get(key, usual)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise Wrong(f"{key} is no number")
+    return min(high, max(low, float(v)))
+
+
+def place(m, key="at", size=3):
+    v = m.get(key)
+    if not isinstance(v, (list, tuple)) or len(v) != size:
+        raise Wrong(f"{key} is no place")
+    if any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) or abs(x) > FAR for x in v):
+        raise Wrong(f"{key} is no place in the room")
+    return np.array(v, float)
+
+
+class World:
+    def __init__(self, name, character, home, index, seed=None, kept=None):
+        """name: under which made movements lie (`moves/<name>/`); character: a .glb as bytes, or an nce Character; home: a neuralhome.Flat;
+        index: moves/index.json as a dict; kept: people.prepared(character), if there is one: then it begins sooner"""
+        self.name, self.index, self.flat = name, index, home
+        self.c = people.load(character) if isinstance(character, (bytes, bytearray, memoryview)) else character
+        self.out, self.files, self.asked = [], {}, set()
+        self.engine = people.engine(self.c, kept)
+        self.day, self.live, self.wait, self.evening = Day(seed), False, 0.0, False
+        self.errand = self.after = None
+        self.lift, self.lowering = 0.0, None
+        self.time, self.dt, self.heard, self.told = 0.0, 1 / 30, [], None
+        self.alone, self.took = 0.0, None
+        self.visitor, self.glance, self.meets = None, 0.0, True
+        self.moments = 0
+        self.parts = {}
+        c = self.c
+        self.arm = {j: s for s in "lr" for j in range(len(c.names)) if self.hangs_on(j, c.roles[f"forearm_{s}"])}
+        self.engine.place(*home.start)
+        self.tell(
+            t="hello",
+            name=name,
+            height=round(float(c.height), 3),
+            weight=round(float(self.engine.weight), 1),
+            bones=list(c.names),
+            roles={k: int(v) for k, v in c.roles.items()},
+            hands=sorted(self.arm),
+            moves=self.movements(),
+        )
+        self.pose()
+
+    def hangs_on(self, j, k):
+        while j >= 0:
+            if j == k:
+                return True
+            j = self.c.parent[j]
+        return False
+
+    # ---- what comes in ----
+    def say(self, m):
+        """a message of the page. Whatever is wrong with it, nothing happens but a message back"""
+        try:
+            if isinstance(m, str):
+                m = json.loads(m)
+            what = m.get("do") if isinstance(m, dict) else None
+            do = getattr(self, f"do_{what}", None) if isinstance(what, str) and what.isidentifier() else None
+            if do is None:
+                raise Wrong("nothing of that name can be done")
+            do(m)
+            return True
+        except (Wrong, ValueError, KeyError, TypeError, OverflowError, RecursionError) as why:
+            self.tell(t="wrong", text=str(why)[:200])
+            return False
+
+    def do_use(self, m):
+        u = self.flat.use(str(m.get("thing")), str(m.get("what")))
+        if not u:
+            raise Wrong("there is no such thing here")
+        self.alone = 0.0
+        self.start(lambda: Errand(self, u))
+
+    def do_walk(self, m):
+        at = place(m, size=2)
+        self.alone = 0.0
+        near = self.flat.near(at)
+        self.start(lambda: Errand(self, spot=(float(near[0]), float(near[1]))))
+
+    def do_stop(self, m):
+        self.alone = 0.0
+        self.start(None)
+        if not self.errand and not self.engine.busy:
+            self.engine.play(None)
+
+    def do_live(self, m):
+        self.live = bool(m.get("on"))
+        self.wait = 0.5
+        if not self.live and self.errand and self.errand.long is not None:
+            self.do_stop(m)
+
+    def do_day(self, m):
+        self.evening = bool(m.get("evening"))
+
+    def do_part(self, m):
+        """a door, a tap or a lamp was moved in the page"""
+        self.parts[str(m.get("thing"))[:40], str(m.get("part"))[:40]] = number(m, "to", -10, 10)
+
+    def do_play(self, m):
+        name = m.get("name")
+        if name not in self.index["ready"] and name not in nce.moves.ALL:
+            raise Wrong("there is no such movement")
+        self.alone = 0.0
+        want = dict(
+            name=name,
+            loop=bool(m.get("loop")),
+            speed=number(m, "speed", SLOWEST, FASTEST, 1.0),
+            blend=number(m, "blend", 0.1, 3.0, 0.8),
+        )
+        self.start(lambda: Play(self, want))
+
+    def do_pace(self, m):
+        """speed and blending of the movement that is playing now"""
+        if isinstance(self.errand, Play):
+            self.errand.want |= dict(
+                speed=number(m, "speed", SLOWEST, FASTEST, 1.0), blend=number(m, "blend", 0.1, 3.0, 0.8), loop=bool(m.get("loop"))
+            )
+
+    def bone(self, m):
+        b = m.get("bone")
+        if isinstance(b, bool) or not isinstance(b, int) or not 0 <= b < len(self.c.names):
+            raise Wrong("there is no such bone")
+        return b
+
+    def do_push(self, m):
+        way, force = place(m, "way"), number(m, "force", 0, HARDEST)
+        if np.linalg.norm(way) < 1e-6:
+            raise Wrong("a push needs a direction")
+        self.alone = 0.0
+        self.surround()
+        self.engine.push(self.bone(m), place(m) - [0, self.lift, 0], way / np.linalg.norm(way) * force)
+
+    def do_touch(self, m):
+        self.alone = 0.0
+        self.engine.touch(self.bone(m), place(m) - [0, self.lift, 0])
+
+    def do_take(self, m):
+        """a hand is led, everything else is pulled"""
+        b, at, e = self.bone(m), place(m) - [0, self.lift, 0], self.engine
+        self.alone = 0.0
+        self.drop()
+        side = self.arm.get(b)
+        self.surround()
+        if side and not e.busy:
+            self.took = side, e.places[self.c.roles[f"hand_{side}"]] - at
+            e.lead(side, at + self.took[1])
+        else:
+            self.took = None, None
+            e.hold(b, at)
+
+    def do_to(self, m):
+        if self.took:
+            at = place(m) - [0, self.lift, 0]
+            side, away = self.took
+            if side:
+                self.engine.lead(side, at + away)
+            else:
+                self.engine.pull(at)
+
+    def do_free(self, m):
+        if self.took:
+            self.took = None
+            self.engine.let_go()
+
+    def do_look(self, m):
+        """where the visitor is, or None: too far away to be seen"""
+        self.visitor = None if m.get("at") is None else place(m)
+
+    def do_place(self, m):
+        """to the beginning, when something is stuck"""
+        self.drop()
+        self.engine.place(*self.flat.start)
+
+    # ---- files ----
+    def want(self, file):
+        if file not in self.files and file not in self.asked:
+            self.asked.add(file)
+            self.tell(t="want", file=file)
+
+    def give(self, file, data):
+        """a file that was asked for, or None: there is none"""
+        self.asked.discard(file)
+        m = None
+        if data is not None:
+            try:
+                m = people.motion(bytes(data))
+            except (ValueError, KeyError, TypeError) as why:
+                self.tell(t="wrong", text=f"{file}: {why}")
+        self.files[file] = m
+
+    def candidates(self, w):
+        """where a movement may lie, the best one first"""
+        name, made = measure.file_name(w), self.index["made"]
+        for who in (self.name, *made):
+            if name in made.get(who, ()):
+                yield f"moves/{who}/{name}"
+                break
+        clip = w["clip"] if w["clip"] in self.index["ready"] else self.index["like"].get(w["clip"])
+        if clip:
+            yield f"moves/ready/{clip}.motion.json"
+
+    def fetch_ahead(self, w):
+        for file in self.candidates(w):
+            self.want(file)
+            break
+
+    def load(self, w):
+        for file in self.candidates(w):
+            self.want(file)
+            while file in self.asked:
+                yield
+            if m := self.files.get(file):
+                return people.backwards(m) if w.get("reverse") and "/ready/" in file else m
+        return None
+
+    # ---- errands ----
+    def start(self, make):
+        """the next thing to do; what goes on now comes to its end first"""
+        self.wait = 0.0
+        now = self.errand
+        if now and now.sits and not self.engine.busy:
+            now.leaving, self.after = True, make
+            return
+        same = isinstance(now, Play) and make is not None
+        self.drop(quiet=same)
+        self.after = make
+
+    def drop(self, quiet=False):
+        """breaks off what it does"""
+        now, self.errand, self.after = self.errand, None, None
+        if now:
+            now.run.close()
+            if not quiet:
+                self.tell(t="doing", phase=None)
+            if self.lift and not isinstance(now, Play):
+                self.lift_to(0.0)
+
+    def lift_to(self, y):
+        self.lowering = y
+
+    def go_on(self):
+        """one moment of the errand"""
+        if not self.errand and self.after and not self.engine.busy:
+            make, self.after = self.after, None
+            self.errand = make()
+        if not self.errand:
+            return
+        try:
+            next(self.errand.run)
+            return
+        except StopIteration:
+            pass
+        except Broken as why:
+            if str(why):
+                self.tell(t="note", text=str(why))
+            self.engine.then = None
+            if self.lift:
+                self.lift_to(0.0)
+        self.errand = None
+        self.wait = self.day.dice.uniform(*PAUSE)
+        self.tell(t="doing", phase=None)
+
+    def choose(self):
+        """somebody who lives here and was left alone does what there is to do"""
+        e = self.engine
+        if not self.live or self.errand or self.after or e.busy or self.took or self.alone < ALONE:
+            return
+        self.wait -= self.dt
+        if self.wait > 0:
+            return
+        x, z, _ = e.place_and_heading
+        found = self.day.next(self.possible(), self.evening, self.flat.room_of((x, z)))
+        if found:
+            self.errand = Errand(self, found[0], long=found[1])
+        self.wait = 2.0
+
+    def possible(self):
+        """nobody showers in clothes without being asked"""
+        return [u for u in self.flat.uses if not u.get("step")]
+
+    def around(self, at, without=()):
+        return self.flat.boxes(at[:2], REACH, True, without)[:, :7]
+
+    def surround(self):
+        """what it could bump into from here"""
+        x, z, _ = self.engine.place_and_heading
+        without = (self.errand.use["thing"],) if self.errand and self.errand.use and self.errand.sits else ()
+        self.engine.boxes(self.around((x, z), without))
+
+    def gaze(self):
+        """now and then it looks at the visitor, more often when it has nothing else to do"""
+        self.glance -= self.dt
+        if self.glance <= 0:
+            busy = getattr(self.errand, "phase", None) not in ("go", None)
+            self.meets = self.day.dice.random() < (0.25 if busy else 0.7)
+            self.glance = self.day.dice.uniform(2, 6)
+        x, z, _ = self.engine.place_and_heading
+        near = self.visitor is not None and math.hypot(self.visitor[0] - x, self.visitor[2] - z) < SEES
+        self.engine.look(self.visitor if near and self.meets else None)
+
+    def while_using(self, u):
+        """what a thing does to whoever uses it"""
+
+    # ---- a moment ----
+    def step(self, dt):
+        """dt: seconds, best 1/60 to 1/30"""
+        e = self.engine
+        self.dt = dt = min(max(float(dt), 1e-3), 0.05)
+        self.time += dt
+        self.alone += dt
+        self.choose()
+        self.go_on()
+        if self.lowering is not None:
+            self.lift += np.clip(self.lowering - self.lift, -0.4 * dt, 0.4 * dt)
+            if abs(self.lift - self.lowering) < 1e-3:
+                self.lift, self.lowering = self.lowering, None
+        self.moments += 1
+        if (e.busy or e.state == "led") and self.moments % 8 == 0:
+            self.surround()
+        self.gaze()
+        e.step(dt)
+        self.heard = e.events
+        now = dict(state=e.state, movement=e.now.motion.name if e.now else None)
+        if e.events or now != self.told:
+            self.told = now
+            self.tell(t="state", **now, events=[n for n, _ in e.events])
+        self.pose()
+
+    def pose(self):
+        """how the bones lie now: bones x 12 numbers that carry the points of the file into the room, and 12 more for what it holds"""
+        e, holds = self.engine, self.errand.holds if self.errand else None
+        M = np.array(e.matrices, np.float32)
+        head = dict(t="pose", time=round(self.time, 4))
+        if holds:
+            H = held.matrix(self.c, e.turns, e.places, holds, self.flat.things.get(holds))
+            M = np.concatenate((M, H[None].astype(np.float32)))
+            head["holds"] = holds
+        M[:, 1, 3] += self.lift
+        self.out.append((head, M.astype("<f4").tobytes()))
+
+    # ---- what goes out ----
+    def tell(self, **m):
+        self.out.append((m, None))
+
+    def part(self, thing, part, to, seconds=None):
+        """a door, a lamp: moves in the page"""
+        self.parts[thing, part] = to
+        self.tell(t="part", thing=thing, part=part, to=to, seconds=seconds)
+
+    def act(self, thing, what, phase):
+        """whatever moves of a thing while it is used"""
+        self.tell(t="act", thing=thing, what=what, phase=phase)
+
+    def news(self):
+        out, self.out = self.out, []
+        return out
+
+    def movements(self):
+        """for the list in the page: name, label, and the use of this home it belongs to, if it needs a seat or something to touch"""
+        by = {}
+        for u in self.flat.uses:
+            by.setdefault(u["clip"], u)
+        rows = []
+        for name, q in self.index["ready"].items():
+            u = by.get(name)
+            if q["needs"] and not u:
+                continue  # nobody sits down on nothing
+            rows.append(dict(name=name, label=q["label"], **({} if not q["needs"] else dict(thing=u["thing"], what=u["do"]))))
+        rows += [dict(name=k, label=v) for k, v in nce.moves.ALL.items() if k not in self.index["ready"] and k != "idle"]
+        return sorted(rows, key=lambda r: r["label"])
+
+
+class Play:
+    """a movement on the spot, once or again and again"""
+
+    use, sits, holds, long = None, False, None, None
+
+    def __init__(self, world, want):
+        self.w, self.want, self.leaving = world, want, False
+        self.run = self.story()
+
+    def story(self):
+        w, e, q = self.w, self.w.engine, self.want
+        name = q["name"]
+        while e.busy or e.settling:
+            yield
+        if e.walker.on:
+            x, z, a = e.place_and_heading
+            e.walk((x, z), a)
+            while e.walker.on:
+                yield
+        m = name if name not in w.index["ready"] else (yield from w.load(dict(clip=name)))
+        if m is None:
+            raise Broken("This movement could not be loaded")
+        w.tell(t="doing", phase="play", name=name)
+        e.play(m, fade=q["blend"])
+        usual = e.motion(m)
+        while True:
+            now = e.now or usual
+            self.sits = bool(now.stay)
+            speed = q["speed"]
+            if e.now is usual and speed != 1.0:  # the engine lets it go on by dt; here it goes a little further, or back
+                now.t = max(0.0, now.t + (speed - 1) * w.dt)
+            yield
+            if e.busy or e.walker.on:
+                e.then = None
+                raise Broken
+            if self.leaving:
+                self.sits = False
+                e.play(None, fade=q["blend"])
+                while usual.stay and e.now is usual:
+                    yield
+                return
+            if any(n == "done" for n, _ in w.heard):
+                if not q["loop"]:
+                    return
+                e.play(m, fade=min(q["blend"], 0.6))
