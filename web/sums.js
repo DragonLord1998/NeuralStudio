@@ -1,4 +1,5 @@
 // Sums that numpy does too slowly in the browser: how the joints have to pull, and nearest points.
+// Until NeuralCharacterEngine has them.
 
 // the lower half L of H = L Lt, in place; n x n numbers, row by row
 function halve(H, n) {

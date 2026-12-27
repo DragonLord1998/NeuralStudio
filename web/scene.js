@@ -131,7 +131,9 @@ export class Scene {
     const { home, person, camera, device } = this;
     const there = person?.numbers && person.middle;
     camera.doors = this.leaves();
-    camera.step(dt, there || null, there ? { stays: this.stays, front: person.front, points: () => this.spot || person.sights() } : null);
+    const middle = there && (this.low ? person.trunk : there),
+      points = () => (!this.low && this.spot) || person.sights();
+    camera.step(dt, middle || null, there ? { stays: this.stays, front: person.front, low: this.low, points } : null);
     const v = (this.seen = camera.view(this.aspect));
     this.fit.mode = this.moves(dt, v) ? 'moving' : 'still';
     this.size();

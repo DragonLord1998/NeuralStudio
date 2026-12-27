@@ -55,8 +55,8 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 | Soft parts and breath, for each moment, in a worker of their own | 6 to 7 ms; pictures a second stay the same within 3 % |
 | One moment of the world (30 a second) while standing, while walking | 7 to 9 ms, 14 to 21 ms |
 | ... while balancing after a push (Node.js, the same files) | 42 ms, so it goes slower than real time there |
-| On the floor after a hard push, until getting up begins | 2 to 4 s |
-| The engine in WebAssembly against the native one, 20 seconds with a push, a fall and getting up | never more than 0.5 mm apart |
+| On the floor after a hard push, until getting up begins | 2.4 to 5 s |
+| The engine in WebAssembly against the native one, 20 seconds with a push, a fall and getting up | never more than 0.6 mm apart |
 
 ## Tests
 

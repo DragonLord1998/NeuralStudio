@@ -31,7 +31,8 @@ def standing(c, start):
 
 
 def prepared(c):
-    """What the engine finds out about a body from its skin, for the file beside a character: that takes seconds in a browser"""
+    """What the engine finds out about a body from its skin, for the file beside a character: that takes seconds in a browser.
+    Until NeuralCharacterEngine can keep it by itself; so does `engine` below"""
     rig = nce.rig.Rig(c)
     b = nce.engine.Body(rig)
     left = {"c", "v", "f", "main", "rig", "model", "data"}  # large, and quickly made again; what MuJoCo has made cannot be kept
@@ -75,7 +76,7 @@ def motion(data):
 
 
 def backwards(m):
-    """the way back: a movement that begins where the other one ends"""
+    """the way back: a movement that begins where the other one ends (until `Motion` of NeuralCharacterEngine can do it, like `mirrored`)"""
     end = m.hips[-1] * [1, 0, 1]
     return nce.Motion(m.bones, m.turns[::-1], m.hips[::-1] - end, m.fps, m.loop, m.name + "_back", {}, dict(m.about))
 

@@ -1,6 +1,6 @@
 # How the parts fit together
 
-NeuralStudio puts the repos of the Neural series into one page. Everything runs in the browser: a worker holds the world, the page draws it. This page says what each part gives, what the studio does with it, and where two parts disagree and the studio stands between them.
+NeuralStudio puts the repos of the Neural series into one page. Everything runs in the browser: a worker holds the world, the page draws it. This page says what each part gives, what the studio does with it, and where two parts disagree and the studio stands between them. At the end is a list of all that is still done here and belongs to a part.
 
 **The rule of the series: the studio only brings everything together.** What belongs to a part is made and mended in the repo of that part, with a test there: movement and balance in NeuralCharacterEngine, flesh and breath in NeuralBody, skin, hair and light in NeuralShaders, the movements in NeuralMotion, clothes in NeuralCloth, rooms and things in NeuralHome. Here are only the page, the camera, the panels, and what connects the parts. Where the studio has to work around something, the code says which repo has to mend it, and the workaround goes as soon as that is done.
 
@@ -60,8 +60,12 @@ News are pairs of a dict with `t` and bytes or `None`:
 
 A swipe over the figure is a `push`; how strong follows from the speed of the finger in pixels a second, by the clock of the finger (`web/touch.js`), as a slow page hears of it late. The sheet "Movement" has the same as three buttons.
 
-- Whoever lies on the floor waits until the engine has planned the way up: six looks a moment, a thousand looks for a difficult one, seven seconds. `World.find_a_way_up` lets it think for as long as the moment lasts, and after 0.7 seconds of that the best way so far is taken. `quick.py` keeps the poses of a route while it is planned, and looks at all things around at once: one moment among furniture took up to 1.9 s before.
+- `push` takes one `way` or a list of them. The buttons send three, away from the eye and to both sides, and the world takes the one with the most free floor (`World.freest`), so that nobody is thrown into the sideboard when there is room beside it.
+- The engine plans the way up by itself, in small pieces while somebody lies there: two seconds at least, 3.2 at most, after they have come to rest.
+- It looks for the fourteen closest boxes only when a push begins, so whoever flew further landed inside a worktop or an armchair. `World.slide` gives it the closest ones again, eight times a second.
+- Whoever still hangs over a pot, an arm of a chair or a table after 0.6 s of falling is drawn off it, feet first or to where the floor is free, for two seconds at most (`World.slide`). Between a chair and its table, or a sofa and its table, somebody can still get stuck for a while; they get up from there all the same.
 - Pushed against furniture somebody could step and be pushed back by it for half a minute. After 2.5 s of that the first quiet moment with both feet on the floor counts as balance (`World.stumble`), and `World.tidy` leads out of whatever they stand in.
+- The eye stays between 1.0 and 1.6 m above the floor while somebody falls, lies and gets up, and looks for places from which head and chest are free, for where the body will be in a moment and all the way there (`camera.js`, `low`). `tests/view.mjs` plays twenty recorded falls to it.
 
 ### A quick start
 
@@ -97,7 +101,7 @@ home.drawClear(pass); // glass and water
 - The characters have no eyelids that could be moved, neither bones nor other shapes. `web/lids.js` finds the opening of each eye from the shape of the face, adds three bones for each eye and hangs the lids and lashes on them, before `createCharacter` sees the mesh. They turn round the eyeball until the rims meet, when somebody blinks and for as long as they sleep: the world says `asleep` after four seconds in bed without a touch, and breathes nine times a minute then. (`character.offset` would do it too, but it works out all normals anew, 20 ms each time, and they are rougher than those of the file.)
 - Hair lies on furniture: `Scene.furnish` gives `character.values({ boxes, floor })` the boxes of the plan (`surfaces` raises them to the cloth that is drawn; a pillow is up to 6 cm higher than its box) and the cushion under a head, once for each home and character, and again when the cushion has moved.
 - Loose cushions stand on the sofa where the head of somebody who lies there would be; `web/cushion.js` lays one flat under it for that time. The cushions of the large bed belong to its mesh and cannot be moved, so whoever sleeps there lies 12 cm further down (`Errand.fitting`).
-- `camera.js` looks for a place in the same room from which nothing stands before head, middle and feet. It knows the boxes of the plan and doors that stand open, not the leaves of plants or what somebody holds. Whoever turns the view by hand keeps it until something new begins or nobody is seen in it any more. On the way and while a finger turns it, the eye stays in the room of whoever it follows; through a door it comes a moment later.
+- `camera.js` looks for a place in the same room from which nothing stands before head, middle and feet. It knows the boxes of the plan, doors that stand open, leaves and curtains, not what somebody holds. Whoever turns the view by hand keeps it until something new begins or nobody is seen in it any more. On the way and while a finger turns it, the eye stays in the room of whoever it follows; through a door it comes a moment later.
 - Being held counts more than an errand on its way: wherever one takes hold of somebody who walks, they come along by the nearer hand (`World.do_take`), and a press close beside them is enough (`Touch.meets`).
 - `home.carry(name, matrix)` shows what is held. `neuralstudio/held.py` works out the matrix from the hands.
 - `readCharacter` counts the bones as the skin of the file lists them, the engine by their place in the file. `person.js` finds them by name.
@@ -111,6 +115,33 @@ What NeuralBody has to find out about a body needs SciPy and seconds, so `tools/
 - Movements are less smooth than flesh would have them. A foot that is set down stops within one moment, and one of the ready movements has a jolt of 87 g in a leg. What pulls at a place is limited to 1.5 g, on the legs to 0.5 g.
 - A device that needs more than 18 ms for a moment gets the springs without the network.
 - `neuralstudio/lungs.py` asks `Breath` of NeuralBody how fast and deep somebody breathes, keeps the depth below 3.2 quiet breaths (shoulders would go up to the ears) and slows it down in sleep. It takes the place of the engine's own numbers (`engine.soul.air`), so chest, shoulders and skin breathe together. How hard somebody works is what the engine says of its joints.
+
+## Still done here, and whose it is
+
+Each of these goes as soon as the part has it. The code says so in the same places.
+
+| What the studio does | Where | Whose it is |
+|---|---|---|
+| MuJoCo for Python in the browser, the five functions of SciPy, and the slow functions of the engine done quicker | `web/physics.js`, `web/sums.js`, `web/limbs.js`, `web/python/` | NeuralCharacterEngine |
+| New boxes for somebody who flies through a room, and nobody hangs over things | `World.slide` | NeuralCharacterEngine |
+| An end to stepping against furniture | `World.stumble` | NeuralCharacterEngine |
+| Keeping what the engine finds out about a body, so that it starts sooner | `people.prepared`, `people.engine` | NeuralCharacterEngine |
+| A movement played backwards or mirrored | `people.backwards`, `people.mirrored` | NeuralCharacterEngine (`Motion`) |
+| A movement whose place moves along, for a chair that is drawn to the table | `Errand.slide`, sets `engine.spot` | NeuralCharacterEngine |
+| Boxes with eight numbers: the engine takes seven | `World.surround` | NeuralCharacterEngine |
+| Rules and ready movements with the same name `library` | `tools/movements.py`, `tools/index.py` | NeuralMotion |
+| Ready movements that begin beside the seat, or lie with the head to the wrong side | `Errand.fitting` | NeuralMotion |
+| A blanket that opens to the side and leaves arms on top | `web/bed.js` | NeuralHome |
+| A cushion that is laid flat under a head; those of the large bed cannot be moved | `web/cushion.js`, `Errand.fitting` | NeuralHome |
+| How high the cloth on a seat or bed really is, above its box | `surfaces` in `web/cushion.js` | NeuralHome |
+| The arc of a door, and where to stand out of it | `measure.swings`, `measure.out_of_the_arc` | NeuralHome |
+| Leaves and curtains that hide a view | `THICK` in `web/camera.js` | NeuralHome |
+| Eyelids | `web/lids.js` | NeuralShaders |
+| `casters` that take an ordinary array, and bones by their name | `web/scene.js`, `web/person.js` | NeuralShaders |
+| Flesh made softer or firmer, and a limit for jolts | `firm` and `Flesh` in `web/under.js` | NeuralBody |
+| A limit for the depth of a breath, and breathing in sleep | `web/under.js`, `neuralstudio/lungs.py` | NeuralBody |
+
+What stays here, because it needs two parts at once: the way round things (NeuralHome) that the engine walks along, doors that are opened on that way, movements made to measure for a seat, what a hand holds and where, the camera, the direction of a push by the free floor, blending skins between two moments in step with the bones, and starting Python from a kept memory.
 
 ## Not here yet
 

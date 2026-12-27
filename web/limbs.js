@@ -1,6 +1,7 @@
 // Going over from one movement into another, worked out in JavaScript: the same steps and the same numbers as `Fade.mix` and `Moment` of
 // NeuralCharacterEngine (nce/limbs.py), which take five times as long in Python in the browser. tests/engine.mjs compares both.
 // A turn is nine numbers, row by row.
+// Until NeuralCharacterEngine has it as its browser part.
 
 const UP = [0, 1, 0],
   AHEAD = [0, 0, 1],

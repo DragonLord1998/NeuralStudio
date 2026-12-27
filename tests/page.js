@@ -252,6 +252,20 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   check('with the keys there is a frame', (await ring()) === 'solid');
 
   // ---- a fall ----
+  // in every picture of it: are head and chest in sight, and how high is the eye?
+  await page.evaluate(() => {
+    const { camera } = studio.scene,
+      view = camera.view.bind(camera);
+    window.falls = [];
+    camera.view = (...a) => {
+      const seen = view(...a);
+      if (studio.scene.low) {
+        const most = ['head', 'chest'].map((role) => [studio.person.joint(role), 1]);
+        falls.push([camera.shows(seen.eye, most, [...camera.boxes, ...camera.doors]) === 1 && !camera.outsideOf(seen, most), seen.eye[1]]);
+      }
+      return seen;
+    };
+  });
   await page.click('[data-sheet=movement]');
   await page.click('button:has-text("Hard")');
   check('the button in the sheet pushes too', await until(() => ['balancing', 'stepping', 'falling'].includes(studio.state), null, 4000));
@@ -267,6 +281,15 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     floor = (Date.now() - down) / 1000;
   }
   check('up again', (await until(() => studio.state === 'standing', null, 40000)) && floor < 7, `${floor.toFixed(1)} s on the floor`);
+  const [sight, first, low, many] = await page.evaluate(() => {
+    const high = falls.map((f) => f[1]);
+    return [falls.filter((f) => f[0]).length / falls.length, high[0], high.toSorted((a, b) => a - b)[Math.floor(high.length / 20)], high.length];
+  });
+  check(
+    'head and chest were in sight, from above',
+    !many || (sight > 0.9 && low > 1),
+    `${(100 * sight).toFixed(0)} % of ${many} pictures, eye above ${low?.toFixed(2)} m, ${first?.toFixed(2)} m when it began`,
+  );
 
   // ---- a thing, the light, a movement ----
   await page.evaluate(() => studio.choices({ thing: 'lamp_hall' in studio.home.things ? 'lamp_hall' : 'floor_lamp', part: 'light' }, 400, 500));

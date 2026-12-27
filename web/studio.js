@@ -12,6 +12,7 @@ import { World } from './world.js';
 const $ = (id) => document.getElementById(id),
   NAMES = { alex: 'Alex', sam: 'Sam' },
   PUBLIC = /^[a-z]+$/,
+  FLOOR = ['falling', 'lying', 'getting up'], // somebody is on the floor, or soon
   BODY = { falling: 'Falling', lying: 'Lying on the floor', 'getting up': 'Getting up', led: 'Coming along' };
 
 const times = (soft) => 4 ** (soft - 0.5); // how many times softer
@@ -315,6 +316,7 @@ class Studio {
     else if (n.t === 'wrong') console.warn('the world did not accept something:', n.text);
     else if (n.t === 'state') {
       this.state = n.state;
+      this.scene.low = FLOOR.includes(n.state);
       this.report();
     }
   }
@@ -367,12 +369,23 @@ class Studio {
     this.world.say(m);
   }
 
-  // a push without a swipe, from where the visitor stands
+  // a push without a swipe: away from the visitor or to one side, wherever the floor is free
   push(force) {
     const { person, scene } = this,
       [x, , z] = scene.seen.ahead,
       at = person?.joint('chest');
-    if (at) this.send({ do: 'push', bone: person.roles.chest, at, way: [x, 0, z], force });
+    if (at)
+      this.send({
+        do: 'push',
+        bone: person.roles.chest,
+        at,
+        way: [
+          [x, 0, z],
+          [z, 0, -x],
+          [-z, 0, x],
+        ],
+        force,
+      });
   }
 
   // ---- what can be set ----

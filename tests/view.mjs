@@ -5,11 +5,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 const here = path.dirname(fileURLToPath(import.meta.url)),
   site = path.resolve(process.argv[2] || path.join(here, '..', 'site')),
   load = (f) => import(pathToFileURL(path.join(site, f)).href),
   { Camera, standing, using } = await load('camera.js'),
+  { Person } = await load('person.js'),
   { Blanket } = await load('house/blanket.js'),
   { dress } = await load('bed.js'),
   { Cushions, surfaces } = await load('cushion.js'),
@@ -57,6 +59,66 @@ for (const [home, aspect, name] of [
     others.length <= 0.01 * many,
     `${many - poor.length} of ${many}; ${[...new Set(poor)]}`,
   );
+}
+
+// ---- somebody who is thrown over ----
+// tests/falls.py wrote down where the body is in twenty falls. The eye plays along from any side, as a visitor may stand anywhere
+{
+  const { every, roles, falls } = JSON.parse(gunzipSync(readFileSync(path.join(here, 'falls.json.gz')))),
+    DOWN = ['falling', 'lying', 'getting up'];
+  for (const [aspect, name] of [
+    [1180 / 820, 'wide'],
+    [820 / 1180, 'upright'],
+    [390 / 844, 'on a phone'],
+  ]) {
+    let pictures = 0,
+      seen = 0,
+      longest = 0;
+    const heights = [];
+    for (const [n, rows] of falls.entries()) {
+      const c = new Camera(),
+        at = (row) => Object.fromEntries(roles.map((r, k) => [r, row[1].slice(3 * k, 3 * k + 3).map((v) => v / 100)])),
+        step = (p, state) => {
+          const low = DOWN.includes(state),
+            person = Object.assign(Object.create(Person.prototype), { joint: (r) => p[r] }),
+            t = performance.now();
+          c.step(1 / 30, low ? person.trunk : person.middle, { stays: null, front: person.front, low, points: () => person.sights() });
+          longest = Math.max(longest, performance.now() - t);
+          return low && c.view(aspect);
+        };
+      c.enter(homes.flat, aspect);
+      c.up = c.upTo = 0.07;
+      const first = at(rows[0]);
+      c.at = [...first.hips];
+      c.yaw = 2.4 * n;
+      Object.assign(c, c.choose(Object.assign(Object.create(Person.prototype), { joint: (r) => first[r] }).sights(), null), { near: Infinity });
+      for (let k = 0; k < 150; k++) step(first, 'standing');
+      for (let time = 0; time < every * (rows.length - 1); time += 1 / 30) {
+        const k = Math.floor(time / every),
+          t = time / every - k,
+          [a, b] = [at(rows[k]), at(rows[k + 1])],
+          p = Object.fromEntries(roles.map((r) => [r, a[r].map((v, i) => v + t * (b[r][i] - v))])),
+          v = step(p, rows[k][0]);
+        if (!v) continue;
+        const most = [p.head, p.chest].map((q) => [q, 1]);
+        pictures++;
+        if (rows[k][0] !== 'falling') heights.push(v.eye[1]); // before that it is on its way up
+        if (c.shows(v.eye, most, [...c.boxes, ...c.doors]) === 1 && !c.outsideOf(v, most)) seen++;
+      }
+    }
+    heights.sort((a, b) => a - b);
+    const [low, high] = [0.05, 0.95].map((q) => heights[Math.floor(q * heights.length)]);
+    check(
+      `thrown over, ${name}: head and chest are in view`,
+      seen >= 0.95 * pictures,
+      `${((100 * seen) / pictures).toFixed(1)} % of ${pictures} pictures in ${falls.length} falls`,
+    );
+    check(
+      `thrown over, ${name}: the eye stays above`,
+      low > 1 && high < 1.65,
+      `${low.toFixed(2)} to ${high.toFixed(2)} m; the longest look ${longest.toFixed(0)} ms`,
+    );
+  }
 }
 
 // ---- the eye on the way: from the balcony door through the hall into the bedroom, while a finger turns the view all the time, or not at all ----

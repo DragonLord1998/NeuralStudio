@@ -355,7 +355,8 @@ class Errand:
         return max((end for _, part, phase, _, end, _ in u.get("acts", ()) if part == "blanket" and phase == "out"), default=0.0)
 
     def slide(self, now, stand, seat0, seat, a, b):
-        """the chair goes to the table with whoever sits on it: the feet stand as they stood to the seat"""
+        """the chair goes to the table with whoever sits on it: the feet stand as they stood to the seat.
+        Until NeuralCharacterEngine can move the place of a movement"""
         w, e = self.w, self.w.engine
         size, t = e.rig.size, 0.0
         dx, dz, turn = stand[0] - seat0[0], stand[1] - seat0[2], level_turn(seat[3] - seat0[3])

@@ -43,7 +43,7 @@ def of_use(u):
 
 
 def swings(thing, at):
-    """(place of the hinge, how wide the door is) if the door opens towards this place, (x, z), else None"""
+    """(place of the hinge, how wide the door is) if the door opens towards this place, (x, z), else None. Until NeuralHome says it of its doors"""
     leaf = next((p for p in thing["parts"] if p["id"] == "leaf" and p["kind"] == "hinge"), None)
     if not leaf:
         return None

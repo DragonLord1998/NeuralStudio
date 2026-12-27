@@ -32,7 +32,8 @@ function times(row, table, plus, out) {
 }
 
 // Movements are not as smooth as flesh would have them: a foot that is set down stops within one moment, with many times its weight. What pulls at
-// a place is limited to what flesh and suit let through (tools/soft.py says how much, less on the legs), and comes a little softened.
+// a place is limited to what flesh and suit let through (tools/soft.py says how much, less on the legs), and comes a little softened. Until the movements have no jolts any
+// more, or NeuralBody has a limit.
 const EVENS = 0.5; // of the pull is still that of the last sixtieth of a second
 class Flesh extends Tissue {
   constructor(file, bears) {
@@ -138,7 +139,8 @@ export class Under {
   }
 
   /* How soft the flesh is: 1 as NeuralBody has it for this body, 2 twice as soft. alone: every place is a spring of its own, without the network,
-     for a device that is too slow for it. NeuralBody writes springs for one firmness into its file; this is Tissue.tense() of its Python side. */
+     for a device that is too slow for it. NeuralBody writes springs for one firmness into its file; this is Tissue.tense() of its Python side,
+     until js/tissue.js has it. */
   firm(soft = this.soft, alone = this.alone) {
     const { d, tissue, own } = this,
       { a, b, c, size, still, known, hold } = tissue.d,

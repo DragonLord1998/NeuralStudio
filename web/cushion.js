@@ -1,5 +1,6 @@
 // Loose cushions stand where the head of somebody who lies down there would be. So one of them is laid flat under the head, and is put back
 // when they have got up.
+// Until NeuralHome has it.
 const NEAR = 0.45, // metres from the head: this one is in the way
   LONG = 0.9, // seconds until it lies there
   LIFT = 0.1, // metres that it is lifted on the way

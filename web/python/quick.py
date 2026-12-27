@@ -1,12 +1,11 @@
 """The same engine, quicker: Python in the browser is about five times slower than usual, and a few functions of NeuralCharacterEngine take
 most of the time. Here they are done in JavaScript, or for many bones at once, or less often. `tests/engine.mjs` checks that the character
-moves as before."""
+moves as before. Until NeuralCharacterEngine has them, or is as quick by itself."""
 
 import mujoco
 import numpy as np
-from nce import body, engine, limbs, motion, rise, soul
+from nce import body, engine, limbs, motion, soul
 from nce.rig import ARMS, CHEST, HEAD, HIPS, LEGS, NECK, SIDE, SPINE
-from nce.turns import ease, rot
 from pyodide.ffi import to_js
 
 js = lambda x: to_js(x, dict_converter=__import__("js").Object.fromEntries)
@@ -187,60 +186,6 @@ def lowest(rig, R, row, h, some):
     return y.min(1) / rig.size
 
 
-# ---- the way up from the floor ----
-def plain(self, t):
-    """a moment of the route before anything is lifted out of the way"""
-    m = self.way.moment(t)
-    if t < self.times[1]:
-        self.fold.bend(m, t / self.times[1])
-    for k, t0, t1, high in self.hops:
-        if t0 < t < t1:
-            m.places[k] += high * np.sin(np.pi * (t - t0) / (t1 - t0)) ** 2
-    return m
-
-
-def at(self, t, raw=False):
-    """Up.at with one look into each table instead of 25. While the way is planned the same moments are asked for again and again"""
-    t = min(max(t, 0.0), self.long)
-    if getattr(self, "of", None) is not self.way:
-        self.of, self.known = self.way, {}
-    m = self.known.get(t) or plain(self, t)
-    if not self.ready:
-        self.known[t] = m
-        m = rise.Moment(m.turns, m.places, m.poles, m.toes, m.twist, m.shrug)
-    u = t / self.long * (rise.LOOKS - 1)
-    i = min(int(u), rise.LOOKS - 2)
-    lift, spread, swing = (a[i] + (u - i) * (a[i + 1] - a[i]) for a in (self.lift, self.spread, self.swing))
-    m.places[:, 1] += lift[:5]
-    for k, l in enumerate(rise.ROOTS):
-        if abs(spread[k]).sum() > 1e-4:
-            A, H = rot(spread[k]), m.places[0] + m.turns[2 * (k > 1)] @ (self.rig.rest[l] - self.rig.rest[HIPS])
-            m.places[1 + k] = H + A @ (m.places[1 + k] - H)
-            m.poles[k], m.turns[5 + k] = A @ m.poles[k], A @ m.turns[5 + k]
-    for k in range(4):
-        if abs(swing[k]) > 1e-4:
-            m.poles[k] = rot(self.from_up(m, k)[0] * swing[k]) @ m.poles[k]
-    if raw:
-        return m
-    R, h = m.pose(self.rig)
-    u = 1 - ease(min(1.0, t / 0.9))
-    if self.fingers and u > 0:
-        for j, v in zip(self.fingers, self.curl):
-            R[j] = R[self.rig.up[j]] @ rot(v * u)
-    return R, h
-
-
-def depth(P, boxes):
-    """how deep the deepest point lies in one of the boxes, all boxes at once: among furniture this is asked a thousand times in one moment"""
-    if not len(boxes):
-        return -9.0
-    x, y, z, w, h, d, turn = np.asarray(boxes, float).T[:7, :, None]
-    P = np.reshape(P, (-1, 3))
-    c, s, a, b = np.cos(turn), np.sin(turn), P[:, 0] - x, P[:, 2] - z
-    aside = np.minimum(w / 2 - abs(c * a - s * b), d / 2 - abs(s * a + c * b))
-    return max(-9.0, float(np.minimum(aside, h / 2 - abs(P[:, 1] - y)).max()))
-
-
 def install():
     from nce import living
 
@@ -250,4 +195,3 @@ def install():
     soul.Soul.hands = hands
     motion.Motion.on = on
     engine.Playing = Playing
-    rise.Up.at, rise.depth = at, depth

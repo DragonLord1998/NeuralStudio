@@ -1,5 +1,6 @@
 // MuJoCo for Python in the browser. Both are WebAssembly, but each has a memory of its own, so nothing can be shared: the arrays of the
 // Python module (python/mujoco.py) are copied over before a call and back after it. That is a few thousand numbers, about a microsecond.
+// Until NeuralCharacterEngine has it as its browser part.
 
 import { Limbs } from './limbs.js';
 import { nearest, weigh } from './sums.js';

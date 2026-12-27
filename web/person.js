@@ -72,9 +72,16 @@ export class Person {
     return a && a.map((v, i) => v * 0.9 + b[i] * 0.1);
   }
 
+  // the same for somebody on the floor, whose head is as far from the hips as the feet are
+  get trunk() {
+    const a = this.joint('hips'),
+      b = this.joint('head') || a;
+    return a && a.map((v, i) => (v + b[i]) / 2);
+  }
+
   // what one wants to see of it, for the camera: [place, how much it matters], the head first and then the middle
   sights() {
-    const wish = { head: 3, hips: 3, shin_l: 1, shin_r: 1, foot_l: 1, foot_r: 1 };
+    const wish = { head: 3, hips: 3, chest: 2, shin_l: 1, shin_r: 1, foot_l: 1, foot_r: 1 };
     return Object.entries(wish).flatMap(([role, weight]) => ((p) => (p ? [[p, weight]] : []))(this.joint(role)));
   }
 

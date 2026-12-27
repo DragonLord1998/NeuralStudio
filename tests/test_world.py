@@ -4,18 +4,14 @@
 
 Uses the ready movements of NeuralMotion; the site has the same ones made to measure. About a minute."""
 
-import copy
-import importlib.util
 import json
 import math
 import random
 import sys
 import tempfile
-import types
 import unittest
 from functools import lru_cache
 from pathlib import Path
-from unittest import mock
 
 import numpy as np
 
@@ -25,7 +21,6 @@ from neuralstudio import parts  # noqa: E402
 
 parts.python_parts()
 import index as movements  # noqa: E402
-from nce import rise  # noqa: E402
 from neuralhome import Flat  # noqa: E402
 
 from neuralstudio import people  # noqa: E402
@@ -38,6 +33,15 @@ MOVES = Path(folder.name) / "moves"
 INDEX = movements.write(MOVES)
 kept = lru_cache(lambda who: (EXAMPLES / f"{who}.glb").read_bytes())
 body = lru_cache(lambda who: people.prepared(people.load(kept(who))))
+
+
+def inside(flat, p):
+    """how deep a place is in the deepest piece of furniture, in metres; less than 0: outside of all"""
+    deep = -9.0
+    for x, y, z, w, h, d, a, _ in flat.boxes(walls=False):
+        c, s, u, v = math.cos(a), math.sin(a), p[0] - x, p[2] - z
+        deep = max(deep, min(w / 2 - abs(c * u - s * v), d / 2 - abs(s * u + c * v), h / 2 - abs(p[1] - y)))
+    return deep
 
 
 class Page:
@@ -311,7 +315,8 @@ class Pushes(unittest.TestCase):
         seen, end = {}, p.time + 25
         while p.time < end and not (p.w.engine.state == "standing" and seen and not p.w.errand):
             p.go(1 / 30)
-            seen[p.w.engine.state] = seen.get(p.w.engine.state, 0) + 1 / 30
+            state = "sliding" if p.w.shoved else p.w.engine.state
+            seen[state] = seen.get(state, 0) + 1 / 30
         self.assertTrue(p.go(15, lambda q: q.w.engine.state == "standing" and not q.w.errand and q.w.stood > 1.6), "stands in the way")
         return seen
 
@@ -319,7 +324,7 @@ class Pushes(unittest.TestCase):
         for who in ("alex", "sam"):
             with self.subTest(who):
                 p = Page(who)
-                p.w.live, p.w.spare = False, 0.028
+                p.w.live = False
                 p.go(1)
                 seen = self.push(p, [0.2, 0, 1], 200)
                 self.assertTrue({"stepping", "balancing"} & set(seen))
@@ -327,7 +332,8 @@ class Pushes(unittest.TestCase):
                 strong = [self.push(p, way, 800) for way in ([0, 0, -1], [1, 0, 0.2], [0, 0, 1], [-1, 0, 0])]
                 falls = [seen["lying"] for seen in strong if "lying" in seen]
                 self.assertGreaterEqual(len(falls), 2)
-                self.assertLess(max(falls), 4.5)
+                self.assertLess(max(falls), 4.5)  # coming to rest, and the engine's own 2.0 to 3.2 s for the way up
+                self.assertLess(max(seen.get("sliding", 0) for seen in strong), 2.1)
 
     def test_beside_furniture(self):
         """leaning against a thing nobody stumbles for half a minute, and they find their feet without a jerk"""
@@ -347,37 +353,53 @@ class Pushes(unittest.TestCase):
             self.assertLess(p.time - began, 9)
             self.assertLess(fastest, 3.0)  # metres a second
 
-    def test_a_way_up_is_found_sooner_and_is_the_same(self):
-        """what web/python/quick.py does in the browser: the same numbers with less work"""
-        for name, more in (("pyodide", {}), ("pyodide.ffi", dict(to_js=None))):
-            module = types.ModuleType(name)
-            module.__dict__.update(more)
-            sys.modules.setdefault(name, module)
-        spec = importlib.util.spec_from_file_location("quick", ROOT / "web/python/quick.py")
-        quick = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(quick)
-        dice = np.random.default_rng(1)
-        for n in (0, 1, 7, 30):
-            boxes = np.c_[dice.uniform(-2, 2, (n, 3)), dice.uniform(0.1, 1.5, (n, 3)), dice.uniform(-3, 3, n)]
-            points = dice.uniform(-2, 2, (3, 20, 3))
-            self.assertAlmostEqual(rise.depth(points, boxes), quick.depth(points, boxes), places=12)
-        p = Page("sam")
+    def thrown(self, p, thing, side, force=750):
+        """from a metre beside a thing against it. -> where head, chest, hips and knees lie at the end, or None if nobody fell"""
+        w, e, t = p.w, p.w.engine, p.w.flat.things[thing]
+        middle = np.array([t["at"][0], t["at"][2]])
+        x, z = p.w.flat.near(middle + side)
+        side = np.array([x, z]) - middle
+        w.say(dict(do="place"))
+        e.place(float(x), float(z), math.atan2(-side[0], -side[1]))
+        p.go(1)
+        chest = int(w.c.roles["chest"])
+        w.say(dict(do="push", bone=chest, at=e.places[chest].tolist(), way=[-side[0], 0, -side[1]], force=force))
+        if not p.go(8, lambda q: q.w.engine.state == "lying"):
+            return None
+        p.go(12, lambda q: q.w.engine.state == "getting up")
+        lies = e.up.lies
+        P = e.rig.joints(*lies) * e.rig.size
+        return {r: P[e.rig.own[w.c.roles[r]]] for r in ("head", "chest", "hips", "shin_l", "shin_r")}
+
+    def test_nobody_hangs_over_things_or_lies_in_them(self):
+        p = Page()
         p.w.live = False
-        j = int(p.w.c.roles["chest"])
-        p.w.say(dict(do="push", bone=j, at=p.w.engine.places[j].tolist(), way=[1, 0, 0.2], force=800))
-        self.assertTrue(p.go(20, lambda q: q.w.engine.up))
-        up = p.w.engine.up
-        other = copy.copy(up)
-        other.work = other.plan(other.choose(*up.lies, p.w.engine.things))
-        up.think()
-        with mock.patch.object(rise.Up, "at", quick.at):
-            other.think()
-            theirs = [other.at(t) for t in np.linspace(0, up.long, 40)]
-        self.assertEqual((up.name, up.long), (other.name, other.long))
-        self.assertGreater(np.abs(up.lift).max(), 0)
-        for t, (R, h) in zip(np.linspace(0, up.long, 40), theirs):
-            mine = up.at(t)
-            self.assertLess(max(np.abs(mine[0] - R).max(), np.abs(mine[1] - h).max()), 1e-9)
+        against = [("plant_big", (-1.0, -0.4)), ("plant_balcony", (-1.0, 0.0)), ("armchair", (0.8, 0.7)), ("coffee_table", (0.9, 0.8))]
+        against += [("worktop_n", (0.0, 1.7)), ("bedside_n", (0.7, 0.0)), ("tv_board", (-1.2, -0.8)), ("dining_table", (-1.7, 0.0))]
+        hang = []
+        for thing, side in against:
+            P = self.thrown(p, thing, np.array(side))
+            if P is None:
+                continue
+            for r in ("head", "chest", "hips"):
+                self.assertLess(inside(p.w.flat, P[r]), 0.05, f"{r} in {thing}")
+            if P["hips"][1] > 0.4 and max(P["shin_l"][1], P["shin_r"][1]) > 0.15:
+                hang.append(thing)
+        self.assertLessEqual(len(hang), 1, hang)
+
+    def test_a_push_goes_where_the_floor_is_free(self):
+        p = Page()
+        for x, z in ((1.9, 1.7), (0.2, 1.2), (-1.8, -1.2)):
+            p.w.engine.place(x, z, 0.0)
+            for a in np.arange(8) * np.pi / 4:
+                ways = [np.array([np.sin(b), 0, np.cos(b)]) for b in (a, a + np.pi / 2, a - np.pi / 2)]
+                room = [next(d for d in np.arange(1.8, -0.1, -0.1) if d <= 0 or p.w.flat.roomy((x, z), (x, z) + d * w[[0, 2]]) > 0) for w in ways]
+                self.assertEqual(p.w.freest(ways).tolist(), ways[int(np.argmax(room))].tolist())
+        p.w.say(dict(do="push", bone=int(p.w.c.roles["chest"]), at=[0, 1.2, 0], way=[[0, 0, 1], [1, 0, 0]], force=100))
+        self.assertFalse(p.all("wrong"))
+        p.w.say(dict(do="push", bone=int(p.w.c.roles["chest"]), at=[0, 1.2, 0], way=[[0, 0, 1], "x"], force=100))
+        p.go(0.1)
+        self.assertTrue(p.all("wrong"))
 
 
 class Breath(unittest.TestCase):

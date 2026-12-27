@@ -1,6 +1,7 @@
 // How a blanket opens for somebody, and covers them. The blankets of NeuralHome fold back over the foot of the bed, just where the legs of
 // whoever gets in come to lie, and lie on everybody who is above the mattress, even while they only climb in. Here a wide blanket is turned
 // back to the far side, so the near half of the bed is free, and it touches somebody only while it covers them. Arms stay on top of it.
+// Until NeuralHome has blankets that open to the side.
 import { personOf } from './house/person.js';
 
 const WIDE = 1.3, // metres: on a narrower bed there is no room for it beside somebody, who then lies on top of it

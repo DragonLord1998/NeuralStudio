@@ -1,5 +1,5 @@
 """MuJoCo as NeuralCharacterEngine uses it, for Python in the browser: the same names and the same numbers as the module `mujoco` of pip,
-worked out by the WebAssembly build of Google DeepMind (npm: @mujoco/mujoco). Only what the engine needs is here.
+worked out by the WebAssembly build of Google DeepMind (npm: @mujoco/mujoco). Only what the engine needs is here. Until NeuralCharacterEngine has it as its browser part.
 
 Arrays of a model or a data are ordinary numpy arrays. Write into them (`d.qpos[:] = q`), do not replace them."""
 
