@@ -27,7 +27,9 @@ export class Person {
     this.drawing.pose(numbers);
     this.drawing.eyes({ closed: asleep ? 1 : 0, blink: true });
     const skin = this.flesh?.at(time);
-    if (skin) this.drawing.offset((this.by = skin.offset), skin.normals);
+    if (!skin) return;
+    this.drawing.offset((this.by = skin.offset), skin.normals);
+    if (skin.values) this.drawing.values(skin.values);
   }
 
   // where bones begin, in the room: { hips: [x, y, z], ... }

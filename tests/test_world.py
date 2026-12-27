@@ -48,7 +48,7 @@ class Page:
 
     def __init__(self, who="alex", home="flat", seed=1, brings=True):
         self.w = World(who, kept(who), Flat(HOMES / f"{home}.json"), INDEX, seed, body(who))
-        self.news, self.time, self.brings = [], 0.0, brings
+        self.news, self.time, self.brings, self.skin = [], 0.0, brings, None
         self.go(0.2)
 
     def go(self, seconds, until=None):
@@ -64,6 +64,7 @@ class Page:
                 elif head["t"] == "pose":
                     self.bones = np.frombuffer(data, "<f4").reshape(-1, 3, 4)
                     assert np.isfinite(self.bones).all()
+                    self.skin = head.get("values", self.skin)
                 else:
                     self.news.append(head)
             if until and until(self):
@@ -405,16 +406,22 @@ class Breath(unittest.TestCase):
         w = p.w
         w.who.live(False)
         p.go(5)
-        calm = w.lungs.pace
+        calm, before = w.life.pace, p.skin
         self.assertIn(round(calm[0]), range(9, 18))  # a minute
         w.say(dict(do="play", name="jump", loop=True))
-        p.go(45)
-        tired = w.lungs.pace
+        p.go(100)
+        tired = w.life.pace
         self.assertGreater(tired[0], 1.35 * calm[0])
         self.assertGreater(tired[1], 1.6 * calm[1])
+        beats = [n["beat"] for n in p.all("breath")]
+        self.assertLess(beats[0], 80)
+        self.assertGreater(max(beats), 1.4 * beats[0])
+        self.assertGreater(max(p.skin["blood"]), max(before["blood"]) + 0.1)  # the face gets red first
+        self.assertEqual(max(before["sweat"]), 0)
+        self.assertGreater(max(p.skin["sweat"]), 0.02)
         w.say(dict(do="stop"))
         p.go(100)
-        self.assertLess(w.lungs.pace[0], 1.25 * calm[0])
+        self.assertLess(w.life.pace[0], 1.25 * calm[0])
         told = p.all("breath")
         self.assertGreater(max(n["rate"] for n in told), 1.35 * calm[0])
         self.assertTrue(all(0.3 < n["litres"] < 2 for n in told))
@@ -425,7 +432,7 @@ class Breath(unittest.TestCase):
         w.who.live(False)
 
         def most(seconds):
-            air = [w.lungs.litres for _ in range(int(seconds * 30)) if p.go(1 / 30) is not None]
+            air = [w.life.litres for _ in range(int(seconds * 30)) if p.go(1 / 30) is not None]
             self.assertGreaterEqual(min(air), 0)
             self.assertLess(max(abs(a - b) for a, b in zip(air, air[1:])), 0.08)  # litres in a thirtieth of a second
             return max(air)
@@ -471,10 +478,10 @@ class Bed(unittest.TestCase):
         self.assertTrue(p.go(6, lambda q: q.w.who.asleep))
 
         def breaths(seconds):
-            n, was = 0, w.lungs.phase
+            n, was = 0, w.life.phase
             for _ in range(int(seconds * 30)):
                 p.go(1 / 30)
-                n, was = n + (w.lungs.phase < was - 0.5), w.lungs.phase
+                n, was = n + (w.life.phase < was - 0.5), w.life.phase
             return n * 60 / seconds
 
         self.assertIn(round(breaths(40)), range(6, 12))  # in a minute

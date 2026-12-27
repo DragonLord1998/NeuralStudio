@@ -34,7 +34,8 @@ python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHo
 - [x] It lives in the flat by itself, blinks, and closes its eyes when it sleeps
 - [x] Soft parts hang and swing, softer or firmer as you like; chest and belly grow with every breath, which gets faster and deeper with effort. For Alex and Sam; a file of your own only breathes with chest and shoulders
 - [x] Online as a page, with one command on your own computer, and without a connection from the second visit on
-- [ ] Muscles and heartbeat, from NeuralBody. Redness, sweat, water and cold can be set by hand already
+- [x] Whoever works hard breathes faster and the heart beats faster. Alex and Sam also get red, sweat after a minute or two (six times sooner than in life), and calm down again. Redness, sweat, water and cold can be added by hand
+- [ ] Muscles that tighten under the skin, from NeuralBody
 - [ ] Clothes: NeuralCloth moves them with PyTorch, which does not run in a browser. A version for WebGPU is being written
 - [ ] Water of the shower and the bath that wets skin and hair
 

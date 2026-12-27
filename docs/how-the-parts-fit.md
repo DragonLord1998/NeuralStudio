@@ -11,7 +11,7 @@ Metres, seconds, radians, y up, the common pose and the roles of [formats.md](ht
  studio.js   what is set, what happens     worker.js      starts Python, thirty moments a second
  sheets.js   the five sheets               inside.py      text and bytes in and out
  touch.js    fingers and keys              world.py       one character at home
- scene.js    one picture: home, person     nce, neuralhome, neuralbody.breath
+ scene.js    one picture: home, person     nce, neuralhome, neuralbody.blood
  person.js   the skin of the .glb
  world.js    messages, bones in between
 
@@ -55,8 +55,8 @@ News are pairs of a dict with `t` and bytes or `None`:
 | `t` | |
 |---|---|
 | `hello` | names of the bones, roles, height, weight, movements |
-| `pose` | with bytes: J x 12 numbers (float32, three rows of 3 x 4 for each bone, from the points of the file to the room). If it `holds` something, 12 more: where that is. `air`: litres in the lungs |
-| `breath` | once a second: breaths a minute, and litres |
+| `pose` | with bytes: J x 12 numbers (float32, three rows of 3 x 4 for each bone, from the points of the file to the room). If it `holds` something, 12 more: where that is. `air`: litres in the lungs. In every third one also `values`: `blood`, `sweat`, `wet` and `cold` for 37 zones of the skin |
+| `breath` | once a second: breaths a minute, litres, and heartbeats a minute |
 | `state`, `doing` | what the engine is at, and what the errand is at: `go`, `in`, `loop`, `out`, `once`, `play` or nothing |
 | `act`, `part` | a thing is used (`home.phase`), or one part of it moves (`home.set`) |
 | `want` | a file is needed; `world.give(file, bytes)` brings it |
@@ -122,7 +122,7 @@ home.drawClear(pass); // glass and water
 `createFlesh` of NeuralBody makes a worker of its own, which lets soft parts hang and swing and the skin grow with the breath. The studio gives it each moment of the world and the breath (`Studio.soften`, `Person.pose`) and hands what `flesh.at(time)` says to `character.offset`. How soft, how deep the breath, and what a slow device leaves out are settled there.
 
 - Flesh follows the moments of the world, thirty a second, not the pictures. The picture is a little more than a moment behind the world, so the skin is there in time.
-- `Lungs` of `neuralbody.breath` takes the place of the engine's own numbers (`engine.soul.air`), so chest, shoulders and skin breathe together. How hard somebody works is what the engine says of its joints.
+- `Life(engine)` of `neuralbody.blood` drives breath, heartbeat, colour and sweat from one number, how hard the engine says the joints work. Warmth and sweat go six times faster than in life (`blood.pace`), the heart and the breath do not. It takes the place of the engine's own breath (`engine.soul.breathe`). Ten times a second the world sends what `life.tell()` says, for 37 zones of the skin; the page adds what the sliders say (`Studio.added`), `flesh.moment` spreads it over the points, and `flesh.at` gives it back for `character.values`.
 
 ## Still done here, and whose it is
 
@@ -140,5 +140,5 @@ What stays here, because it needs two parts at once: which movement is loaded fo
 
 ## Not here yet
 
-- **Muscles and blood.** `Body(character)`, `step(turns, places, effort, dt)` of NeuralBody, then `offset` and `values` (`blood`, `sweat`, `wet`, `cold`, one for each point) for `character.values`. Until then the sliders of the page set the same value everywhere.
+- **Muscles.** `Body(character)` of NeuralBody works out how each muscle swells. It needs SciPy, and is not made for a page yet.
 - **NeuralCloth.** Cutting and sewing use NumPy and SciPy, the simulation PyTorch, which Pyodide does not have. A version for WebGPU is being written there.

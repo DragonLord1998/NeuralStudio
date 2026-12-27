@@ -90,7 +90,8 @@ export const SHEETS = {
     const { set, person } = studio,
       per = (k) => (v) => studio.feel({ [k]: v }),
       breaths = el('p', { id: 'breaths', className: 'note' });
-    breaths.put = ({ rate, litres }) => (breaths.textContent = `${Math.round(rate)} breaths a minute, ${litres.toFixed(1)} litres each`);
+    breaths.put = ({ rate, litres, beat }) =>
+      (breaths.textContent = `${Math.round(rate)} breaths a minute, ${litres.toFixed(1)} litres each, ${beat} heartbeats`);
     if (studio.breaths) breaths.put(studio.breaths);
     return [
       'Body',
@@ -107,7 +108,7 @@ export const SHEETS = {
       slider('Sweat', { value: set.sweat }, per('sweat')),
       slider('Wet', { value: set.wet }, per('wet')),
       slider('Cold', { value: set.cold }, per('cold')),
-      note('Muscles and heartbeat are not in the studio yet. They come from NeuralBody, the next part to be built in.'),
+      note('Whoever works hard gets red and sweats without this; the sliders add to it.'),
     ];
   },
 

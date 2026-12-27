@@ -25,13 +25,15 @@ READY = "../NeuralMotion/motions"  # seen from the studio; what was made to meas
 STUMBLES, QUIET = 2.5, 0.3  # seconds, and metres a second
 FREE = 1.8  # metres of floor that somebody needs who is pushed
 SEES = 4.5  # metres: so close a visitor is looked at
+HURRY = 6  # so many times faster than in life do they get warm and sweat: nobody watches somebody jump for eight minutes
+LOOKS = 3  # colour and sweat are told in every so many moments
 EFFORT = 4  # how hard the joints work changes slowly: it is looked at in every so many moments
 
 
 try:
-    from neuralbody.breath import Lungs
+    from neuralbody.blood import Life
 except ImportError:  # NeuralBody is not there: then somebody breathes as the engine has it
-    Lungs = None
+    Life = None
 
 
 class Wrong(ValueError):
@@ -62,7 +64,9 @@ class World:
         self.c = nce.load(character, prepared=kept or False) if isinstance(character, (bytes, bytearray, memoryview)) else character
         self.out, self.files, self.asked = [], {}, set()
         self.engine = nce.Engine(self.c, effort_every=EFFORT)
-        self.lungs = Lungs and Lungs(self.engine)
+        self.life = Life and Life(self.engine)
+        if self.life:
+            self.life.blood.pace = HURRY
         self.time, self.dt, self.told, self.took = 0.0, 1 / 30, None, None
         self.visitor, self.glance, self.meets = None, 0.0, True
         self.moments = 0
@@ -123,8 +127,8 @@ class World:
         self.who.live(bool(m.get("on")))
 
     def do_breathe(self, m):
-        if self.lungs:
-            self.lungs.much = number(m, "much", 0, 2)
+        if self.life:
+            self.life.much = number(m, "much", 0, 2)
 
     def do_day(self, m):
         self.who.evening = bool(m.get("evening"))
@@ -285,8 +289,8 @@ class World:
         self.moments += 1
         self.who.held = bool(self.took)
         self.who.step(dt)
-        if self.lungs:
-            self.lungs.asleep = self.who.asleep
+        if self.life:
+            self.life.asleep = self.who.asleep
         self.stumble(dt)
         self.gaze()
         e.step(dt)
@@ -294,8 +298,8 @@ class World:
         if e.events or now != self.told:
             self.told = now
             self.tell(t="state", **now, events=[n for n, _ in e.events])
-        if self.lungs and self.moments % 30 == 0:
-            self.tell(t="breath", rate=round(self.lungs.pace[0], 1), litres=round(self.lungs.pace[1], 2))
+        if self.life and self.moments % 30 == 0:
+            self.tell(t="breath", rate=round(self.life.pace[0], 1), litres=round(self.life.pace[1], 2), beat=round(self.life.blood.beat))
         self.pose()
 
     def stumble(self, dt):
@@ -314,7 +318,11 @@ class World:
         """how the bones lie now: bones x 12 numbers that carry the points of the file into the room, and 12 more for what it holds"""
         e, holds = self.engine, self.who.errand.holds if self.who.errand else None
         M = np.array(e.matrices, np.float32)
-        head = dict(t="pose", time=round(self.time, 4), air=round(self.lungs.litres, 4) if self.lungs else 0.0)
+        head = dict(t="pose", time=round(self.time, 4))
+        if self.life and self.moments % LOOKS == 0:
+            head |= self.life.tell()  # breath, and colour and sweat of the skin
+        elif self.life:
+            head["air"] = round(self.life.litres, 4)
         if holds:
             H = held.matrix(self.c, e.turns, e.places, holds, self.flat.things.get(holds))
             M = np.concatenate((M, H[None].astype(np.float32)))

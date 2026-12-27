@@ -76,7 +76,8 @@ class Studio {
       start: ({ step }) => (this.waking = step),
       hello: (m) => this.hello(m),
       news: (n) => this.news(n),
-      moment: ({ time, numbers, air }) => this.person?.flesh?.moment({ time, bones: numbers.subarray(0, 12 * this.person.count), air }),
+      moment: ({ time, numbers, air, values }) =>
+        this.person?.flesh?.moment({ time, bones: numbers.subarray(0, 12 * this.person.count), air, values: values && this.added(values) }),
       refused: (m) => this.refused(m),
       stopped: (m) => {
         console.error(m.whole || m.text || m);
@@ -418,7 +419,13 @@ class Studio {
   feel(more) {
     Object.assign(this.set, more);
     const { blood, sweat, wet, cold } = this.set;
-    this.person?.show({ blood, sweat, wet, cold });
+    if (!this.person?.flesh) this.person?.show({ blood, sweat, wet, cold }); // else it comes with the next moments
+  }
+
+  // what the sliders add to what the body does by itself, zone by zone
+  added(values) {
+    const sum = (k) => values[k].map((v) => Math.min(1, v + this.set[k]));
+    return { blood: sum('blood'), sweat: sum('sweat'), wet: sum('wet'), cold: sum('cold') };
   }
 
   use(thing, what) {

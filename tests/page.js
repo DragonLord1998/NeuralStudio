@@ -79,9 +79,15 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await wait(2500);
   const hangs = await page.evaluate(async () => {
     const { person } = studio,
-      reach = () => person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0),
+      reach = () => person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    let seen, springs;
+    // on a slow computer the network is left out after some seconds, and the skin goes to another place once: then it is measured again
+    do {
+      springs = person.flesh.springs;
       seen = [];
-    for (let k = 0; k < 20; k++) (seen.push(reach()), await new Promise(requestAnimationFrame));
+      await new Promise((r) => setTimeout(r, 1000));
+      for (let k = 0; k < 20; k++) (seen.push(reach()), await new Promise(requestAnimationFrame));
+    } while (person.flesh.springs !== springs);
     return { reach: 1000 * seen[0], quiver: 1000 * (Math.max(...seen) - Math.min(...seen)), ms: person.flesh.ms };
   });
   check(
@@ -119,7 +125,7 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     if (name !== 'body') continue;
     check(
       'the breath can be read',
-      await until(() => /^\d+ breaths a minute, \d\.\d litres each$/.test(document.getElementById('breaths').textContent)),
+      await until(() => /^\d+ breaths a minute, \d\.\d litres each, \d+ heartbeats$/.test(document.getElementById('breaths').textContent)),
     );
     // While the breath is held: the skin goes up with the chest, by nearly as much as softer parts hang lower. A slow device has springs alone,
     // which give less. In Node, with these two settings, Alex hangs 7.2 mm lower with the network and 3.3 mm with springs alone
@@ -246,17 +252,25 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
       scene.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', clientX, clientY, buttons: 1, bubbles: true }));
     if (camera.shows(seen.eye, [[chest, 1]], [...camera.boxes, ...camera.doors]) < 1) return false;
     for (let far = 4; far < 200; far += 2)
-      for (const side of [-1, 1])
-        if (!person.pick(seen.eye, way(x + side * far, y))) {
-          window.beside = [x + side * (far + 5), y];
-          finger('pointerdown', ...beside);
-          window.met = !!touch.grip;
-          return true;
-        }
+      for (const side of [-1, 1]) {
+        const edge = way(x + side * (far - 2), y), // the last of the skin; a door frame close to the eye can cover it while the chest is in sight
+          skin = person.pick(seen.eye, edge);
+        if (!skin || person.pick(seen.eye, way(x + side * far, y)) || scene.home.pick(seen.eye, edge)?.far < skin.far) continue;
+        window.beside = [x + side * (far + 5), y];
+        finger('pointerdown', ...beside);
+        window.met = !!touch.grip;
+        window.under = `${touch.thing?.thing}, ${touch.thing?.far.toFixed(2)} m away, the skin ${skin.far.toFixed(2)} m`;
+        return true;
+      }
+    return false;
   });
-  const got = pressed && (await page.evaluate(() => met));
+  const [got, under] = pressed ? await page.evaluate(() => [met, under]) : [false, 'never in sight'];
   for (let i = 1; i <= 16; i++) await (page.evaluate((k) => finger('pointermove', beside[0] + 6 * k, beside[1] - 2 * k), i), wait(50));
-  check('a press close beside somebody who walks', got && (await until(() => studio.state === 'led', null, 4000)), `${got} ${await line()}`);
+  check(
+    'a press close beside somebody who walks',
+    got && (await until(() => studio.state === 'led', null, 4000)),
+    `${got}, ${await line()}; under the finger ${under}`,
+  );
   await page.evaluate(() => finger('pointerup', beside[0] + 96, beside[1] - 32));
   await until(() => studio.state === 'standing', null, 15000);
   await wait(2500);
