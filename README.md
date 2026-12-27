@@ -50,8 +50,8 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 
 | | |
 | --- | --- |
-| First visit | about 29 MB; later visits load only what has changed |
-| From opening the page (files from the same computer) until Alex moves | 5 to 6 s, and 14 to 24 s when the processor was busy with other work |
+| First visit | about 30 MB; later visits load only what has changed |
+| From opening the page (files from the same computer) until Alex moves | 5 s, and 10 to 14 s when the processor was busy with other work |
 | A picture of 1366 x 1024 points | 33 ms of the graphics card, so about 30 pictures a second at rest |
 | The same with 956 x 717 points, chosen by itself while something moves | 22 ms, 44 pictures a second while walking; 26 ms, 37 while dancing; 33 ms, 30 close to the face |
 | Soft parts and breath, for each moment, in a worker of their own | 6 to 7 ms; pictures a second stay the same within 3 % |
@@ -65,7 +65,6 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 ```
 python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense
 node tests/soft.mjs                     # flesh that is calm while standing and swings when shaken, and a breath that shows
-node tests/engine.mjs                   # the engine in WebAssembly against the native one
 node tests/lids.mjs                     # eyes that close
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser

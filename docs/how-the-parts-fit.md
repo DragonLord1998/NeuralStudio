@@ -33,7 +33,8 @@ const plan = await fetch(at('NeuralHome', 'home/flat.json'));
 - `browser.json` is asked for anew with every visit, and its `interface` is compared with the number the studio knows. If they differ, or a part is gone, the page says which one. Without NeuralShaders or NeuralCharacterEngine the flat can still be looked at, without NeuralBody there are no soft parts, without NeuralMotion no movements.
 - A worker must not wait for a part at its top level: what is said to it meanwhile is lost. It loads parts inside a function (`web/soft_worker.js`).
 - `sw.js` keeps what was loaded for a visit without a connection. With one it asks for each file again, by its tag, so nobody gets an old part.
-- The Python of the engine, of NeuralHome and of NeuralBody is fetched as text when the page starts and put beside the studio's own; to compile it takes about 0.2 s. `people/<name>.body` fits only the engine it was made with, so it carries a number for the engine's files and is left out when that differs (`people.made_by`); the start takes some seconds longer then.
+- The Python of the engine, of NeuralHome and of NeuralBody is fetched as text when the page starts and put beside the studio's own; to compile it takes about 0.2 s. It has to lie there as `.py`: the engine compares its own files with the sum in `examples/<name>.prepared.json`, and works everything out anew when they differ. The start takes some seconds longer then.
+- `<name>.prepared.json` of the engine also holds the names of the bones, their roles and the first pose. The page shows somebody with it before the world has begun, turned to where the plan of the home says (`standing` in `web/world.js`).
 - What the build still makes, until the parts have it: Python with a kept memory (`engine/`), what is worked out about the characters (`people/`), and the movements made to measure (`moves/`).
 
 ## The world
@@ -69,8 +70,7 @@ News are pairs of a dict with `t` and bytes or `None`:
 - `engine.walk` goes in straight lines and stops at a box. The way round things comes from `Flat.way`, and along such a way the studio gives no boxes at all.
 - `Flat.way` takes every door as open, so somebody has to open it: the errand does, 1.5 m ahead. One that swings towards whoever comes opens sooner, and whoever stands in its arc steps back first (`measure.swings`, `Errand.make_room`). The front door is used from inside its arc: with the hand on it, it only moves a little, and the rest of the way when nobody is in between.
 - While sitting down on a chair that is then drawn to the table the studio moves `engine.spot` together with the chair. The engine has no function for that.
-- MuJoCo's Python package does not run in Pyodide. `web/python/mujoco.py` and `web/physics.js` offer the functions that the engine uses and pass them on to `@mujoco/mujoco`. The two WebAssembly modules have separate memories, so arrays are copied before and after each call.
-- `web/python/scipy` holds the five functions of SciPy that the engine needs, and two names that NeuralBody asks for when it is loaded; the package itself is a download of 14 MB. `web/python/quick.py` replaces the slowest function, how the joints have to pull. `tests/engine.mjs` compares all three with the originals.
+- In the browser the engine brings its own stand-ins for MuJoCo's Python package and for SciPy, and does its two slowest pieces in JavaScript (`docs/browser.md` there). The worker loads them like everything else of the engine.
 
 ### Pushes, and the way up again
 
@@ -86,7 +86,7 @@ A swipe over the figure is a `push`; how strong follows from the speed of the fi
 
 Python reads and compiles its library each time it starts: eight seconds on a slow laptop. `tools/freeze.mjs` does that once, when the site is built. It starts Pyodide, imports whatever the world needs, and keeps the memory in `engine/pyodide/start.bin.gz` (`_makeSnapshot` and `_loadSnapshot` of Pyodide, which are not part of its promises, so its version is fixed). The library then only holds what is not in that memory, and numpy and the world come compiled, in `engine/python.zip`. In the end a Python is started from these files, and somebody walks, sits, falls and gets up in it; if that fails, nothing is built.
 
-`people.prepared` keeps what the engine finds out about a body from its skin, in `people/<name>.body`.
+`nce.load(glb, prepared=...)` takes what the engine has found out about a body beforehand.
 
 ## NeuralMotion, when the site is built
 
@@ -135,10 +135,8 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 
 | What the studio does | Where | Whose it is |
 |---|---|---|
-| MuJoCo for Python in the browser, the five functions of SciPy, and the slow functions of the engine done quicker | `web/physics.js`, `web/sums.js`, `web/python/` | NeuralCharacterEngine |
 | New boxes for somebody who flies through a room, and nobody hangs over things | `World.slide` | NeuralCharacterEngine |
 | An end to stepping against furniture | `World.stumble` | NeuralCharacterEngine |
-| Keeping what the engine finds out about a body, so that it starts sooner | `people.prepared`, `people.engine` | NeuralCharacterEngine |
 | A movement played backwards or mirrored | `people.backwards`, `people.mirrored` | NeuralCharacterEngine (`Motion`) |
 | A movement whose place moves along, for a chair that is drawn to the table | `Errand.slide`, sets `engine.spot` | NeuralCharacterEngine |
 | Boxes with eight numbers: the engine takes seven | `World.surround` | NeuralCharacterEngine |

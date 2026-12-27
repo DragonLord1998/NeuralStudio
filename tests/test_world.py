@@ -6,7 +6,6 @@ Uses the ready movements of NeuralMotion; the site has the same ones made to mea
 
 import json
 import math
-import pickle
 import random
 import sys
 import tempfile
@@ -22,9 +21,9 @@ from neuralstudio import parts  # noqa: E402
 
 parts.python_parts()
 import index as movements  # noqa: E402
+import nce  # noqa: E402
 from neuralhome import Flat  # noqa: E402
 
-from neuralstudio import people  # noqa: E402
 from neuralstudio.world import World  # noqa: E402
 
 EXAMPLES = parts.BESIDE / "NeuralCharacterEngine/examples"
@@ -32,7 +31,7 @@ HOMES = parts.BESIDE / "NeuralHome/home"
 with tempfile.TemporaryDirectory() as folder:
     INDEX = movements.write(Path(folder))
 kept = lru_cache(lambda who: (EXAMPLES / f"{who}.glb").read_bytes())
-body = lru_cache(lambda who: people.prepared(people.load(kept(who))))
+body = lru_cache(lambda who: (EXAMPLES / f"{who}.prepared.json").read_bytes())
 
 
 def inside(flat, p):
@@ -531,20 +530,9 @@ class Held(unittest.TestCase):
 
 
 class Prepared(unittest.TestCase):
-    def test_begins_as_without_preparation(self):
-        c = people.load(EXAMPLES / "alex.glb")
-        out = []
-        for e in (people.engine(c), people.engine(c, body("alex"))):
-            e.place(0, 0, 0)
-            e.push("chest", None, (300, 0, 120))
-            for _ in range(45):
-                e.step(1 / 30)
-            out.append(np.array(e.places))
-        np.testing.assert_allclose(*out, atol=1e-9)
-
-    def test_what_another_engine_made_is_left_out(self):
-        old = pickle.dumps([people.made_by() + 1, "nothing of this", "fits any more"])
-        self.assertEqual(len(people.engine(people.load(EXAMPLES / "sam.glb"), old).places), len(people.load(EXAMPLES / "sam.glb").names))
+    def test_what_lies_ready_fits(self):
+        for who in ("alex", "sam"):
+            self.assertIsNotNone(nce.load(kept(who), prepared=body(who)).known, f"{who} begins some seconds later: python -m nce prepare")
 
     def test_every_use_has_a_movement(self):
         plans = [json.loads((HOMES / f"{h}.json").read_text(encoding="utf-8")) for h in ("flat", "cabin")]

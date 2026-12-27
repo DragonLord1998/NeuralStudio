@@ -2,8 +2,7 @@
 // In come { t: 'part', part, list }, what another part offers, { t: 'start', name, file, home }, { t: 'say', m }, { t: 'still' } (that world is
 // over) and { t: 'rest', on }. Out go the news of neuralstudio/world.py, and how far the start has come.
 import { file, need, unpacked } from './files.js';
-import { at, expect, handed, python as codeOf } from './parts.js';
-import { bridge } from './physics.js';
+import { at, expect, handed, load, python as codeOf } from './parts.js';
 
 const RATE = 1000 / 30, // milliseconds between two moments
   LONGEST = 0.05; // seconds; if the device cannot keep up, the world goes slower instead of jumping
@@ -29,6 +28,7 @@ const early = {
   memory: unpacked('engine/pyodide/start.bin.gz', 'low'),
   library: import('../engine/pyodide/pyodide.mjs'),
   physics: import('../engine/mujoco/mujoco.js'),
+  bridge: load('NeuralCharacterEngine', 'physics'),
   wasm: need('engine/pyodide/pyodide.asm.wasm', 'low'), // only so that the browser has it
 };
 for (const x of Object.values(early)) x.catch(() => {}); // told when it is waited for
@@ -46,7 +46,8 @@ async function begin() {
   lap('loaded');
   const p = await loadPyodide({ indexURL: new URL('engine/pyodide/', here).href, _loadSnapshot: memory });
   lap('python');
-  const mujoco = await physics;
+  const mujoco = await physics,
+    { bridge } = await again('bridge', () => load('NeuralCharacterEngine', 'physics'));
   lap('mujoco');
   tell('start', { step: 'engine' });
   p.unpackArchive(await again('code', () => need('engine/python.zip')), 'zip', { extractDir: p.runPython('import site; site.getsitepackages()[0]') });
@@ -58,8 +59,8 @@ async function begin() {
   python = p.runPython(`
 import mujoco
 mujoco.BRIDGE = BRIDGE
-import quick
-quick.install()
+from nce import browser
+browser.install()
 from neuralstudio import inside
 inside`);
   lap('engine');
@@ -87,7 +88,7 @@ async function start({ name, file: own, home }) {
     own ? new Uint8Array(own) : need(at('NeuralCharacterEngine', `examples/${name}.glb`)),
     (plans[home] ||= text(at('NeuralHome', `home/${home}.json`))),
     (index.text ||= text('moves/index.json')),
-    own ? null : file(`people/${name}.body`),
+    own ? null : file(at('NeuralCharacterEngine', `examples/${name}.prepared.json`)),
   ]);
   if (mine !== turn) return;
   tell('start', { step: 'character' });

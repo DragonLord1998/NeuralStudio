@@ -36,6 +36,7 @@ FREE = 1.8  # metres of floor that somebody needs who is pushed
 STANDS = 1.5  # seconds until it steps out of something it was pushed into
 REACH = 2.2  # metres: furniture further away cannot be bumped into
 SEES = 4.5  # metres: so close a visitor is looked at
+EFFORT = 4  # how hard the joints work changes slowly: it is looked at in every so many moments
 
 
 try:
@@ -67,11 +68,11 @@ def place(m, key="at", size=3):
 class World:
     def __init__(self, name, character, home, index, seed=None, kept=None):
         """name: under which made movements lie (`moves/<name>/`); character: a .glb as bytes, or an nce Character; home: a neuralhome.Flat;
-        index: moves/index.json as a dict; kept: people.prepared(character), if there is one: then it begins sooner"""
+        index: moves/index.json as a dict; kept: the engine's prepared file for this character, if there is one: then it begins sooner"""
         self.name, self.index, self.flat = name, index, home
-        self.c = people.load(character) if isinstance(character, (bytes, bytearray, memoryview)) else character
+        self.c = nce.load(character, prepared=kept or False) if isinstance(character, (bytes, bytearray, memoryview)) else character
         self.out, self.files, self.asked = [], {}, set()
-        self.engine = people.engine(self.c, kept)
+        self.engine = nce.Engine(self.c, effort_every=EFFORT)
         self.lungs = Lungs and Lungs(self.engine, float(self.c.height))
         self.day, self.live, self.wait, self.evening = Day(seed), False, 0.0, False
         self.errand = self.after = None

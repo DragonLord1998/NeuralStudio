@@ -21,8 +21,8 @@ const mm = (v) => `${(1000 * v).toFixed(1)} mm`,
 for (const who of ['alex', 'sam']) {
   const file = Uint8Array.from(gunzipSync(bytes(path.join(site, `people/${who}.soft.gz`)))).buffer,
     mesh = readCharacter(bytes(path.join(beside, `NeuralCharacterEngine/examples/${who}.glb`))),
-    about = json(path.join(site, `people/${who}.json`)),
-    stand = Float32Array.from(about.stand.flat),
+    about = json(path.join(beside, `NeuralCharacterEngine/examples/${who}.prepared.json`)),
+    stand = Float32Array.from(about.pose),
     raised = (y, bones = null) => stand.map((v, k) => (k % 12 === 7 && (!bones || bones.includes(Math.floor(k / 12))) ? v + y : v));
   // somebody stands, is shaken up and down like someone who hops, and stands again
   const shaken = (soft, alone) => {

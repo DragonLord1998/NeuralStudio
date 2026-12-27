@@ -6,7 +6,7 @@ import { shapeFrom } from './shape.js';
 const { createCharacter, makeHumanMarks, readCharacter } = await load('NeuralShaders', 'all');
 
 export class Person {
-  // about: { bones: names in the order of the world, roles: { hips: 3, ... }, made }, from the world or from people/<name>.json
+  // about: { bones: names in the order of the world, roles: { hips: 3, ... }, made }, from the world or from the engine's <name>.prepared.json
   // shape: what tools/shape.mjs wrote, or null; then it is worked out here, which takes seconds
   static async create(device, options, file, about, shape = null) {
     const it = new Person(),

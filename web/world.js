@@ -5,6 +5,23 @@ import { handTo } from './parts.js';
 const LATE = 1.3 / 30; // seconds that the picture is behind the world: a little more than one moment
 const NUMBERS = 12; // for each bone
 
+// bones x 12 of somebody in the middle of a room, facing +z -> the same at a place: [x, z, angle], as the start of a plan
+export function standing(pose, [x, z, angle]) {
+  const c = Math.cos(angle),
+    s = Math.sin(angle),
+    out = Float32Array.from(pose);
+  for (let i = 0; i < out.length; i += 4) {
+    if ((i / 4) % 3) continue;
+    for (let k = 0; k < 4; k++) {
+      const a = pose[i + k],
+        b = pose[i + 8 + k];
+      out[i + k] = c * a + s * b + (k === 3 ? x : 0);
+      out[i + 8 + k] = c * b - s * a + (k === 3 ? z : 0);
+    }
+  }
+  return out;
+}
+
 export class World {
   // on: { start(step), hello(m), news(m), moment(pose), refused(text), stopped(text), cost(ms), timing(took) }
   constructor(on) {

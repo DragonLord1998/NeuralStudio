@@ -28,6 +28,7 @@ from neuralstudio import parts  # noqa: E402
 
 parts.python_parts()
 import index as movements  # noqa: E402
+import nce  # noqa: E402
 import soft  # noqa: E402
 
 BESIDE = parts.BESIDE
@@ -46,7 +47,7 @@ FETCHED = {
         "sha256-opLB9dfYoiCM1elPxGdgTBMcq80vwU/tbu/eEh5/q98=",
     ),
 }
-PEOPLE = dict(alex=None, sam="MakeHuman")  # and with whose body data they were made
+PEOPLE = ("alex", "sam")
 HOMES = ("flat", "cabin")
 # of numpy and of Python's library only what the world could need; tools/freeze.mjs tries whether it lives without the rest
 SPARE = (
@@ -120,9 +121,8 @@ def lighter(box, spare):
 
 
 def python_files():
-    """the studio's own part of the world, with what stands in for MuJoCo and SciPy in the browser. The page fetches the other parts itself"""
-    files = {f"neuralstudio/{p.name}": p.read_bytes() for p in (ROOT / "neuralstudio").glob("*.py") if p.name not in ("parts.py", "__main__.py")}
-    return files | {p.relative_to(ROOT / "web/python").as_posix(): p.read_bytes() for p in (ROOT / "web/python").rglob("*.py")}
+    """the studio's own part of the world. The page fetches the other parts itself"""
+    return {f"neuralstudio/{p.name}": p.read_bytes() for p in (ROOT / "neuralstudio").glob("*.py") if p.name not in ("parts.py", "__main__.py")}
 
 
 def engine(to, folder):
@@ -148,22 +148,12 @@ def engine(to, folder):
 
 
 def people(to):
-    """what is worked out about the characters beforehand, and how each of them stands at the start: they are on the page before the world has begun"""
-    from neuralhome import Flat
-
-    from neuralstudio import people
-
+    """what is worked out about the characters beforehand; the page shows them, soft, before anybody could work that out there"""
     to.mkdir()
-    for name, made in PEOPLE.items():
+    for name in PEOPLE:
         file = BESIDE / f"NeuralCharacterEngine/examples/{name}.glb"
-        c = people.load(file)
-        (to / f"{name}.body").write_bytes(people.prepared(c))
-        (to / f"{name}.soft.gz").write_bytes(gzip.compress(soft.file(c), 9, mtime=0))
-        about = dict(bones=c.names, roles={k: int(v) for k, v in c.roles.items()}, stand={}, made=made)
+        (to / f"{name}.soft.gz").write_bytes(gzip.compress(soft.file(nce.load(file)), 9, mtime=0))
         node("shape.mjs", BESIDE / "NeuralShaders/src", file, to / f"{name}.shape")
-        for h in HOMES:
-            about["stand"][h] = [round(float(v), 5) for v in people.standing(c, Flat(BESIDE / f"NeuralHome/home/{h}.json").start).ravel()]
-        (to / f"{name}.json").write_text(json.dumps(about, separators=(",", ":")), encoding="utf-8")
 
 
 def licences(to):
@@ -181,7 +171,7 @@ def build(site, moves, folder):
         raise SystemExit(f"{site} holds something else; it was left alone")
     old, site = site, site.with_name(site.name + ".new")  # the old one stays until the new one is complete
     shutil.rmtree(site, ignore_errors=True)
-    shutil.copytree(ROOT / "web", site / "web", ignore=shutil.ignore_patterns("python"))
+    shutil.copytree(ROOT / "web", site / "web")
     for name in ("index.html", "style.css", "icon.svg", "sw.js"):
         shutil.copyfile(ROOT / name, site / name)
     engine(site / "engine", folder)

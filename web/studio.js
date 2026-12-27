@@ -7,10 +7,11 @@ import { Scene } from './scene.js';
 import { SHEETS } from './sheets.js';
 import { Soft } from './soft.js';
 import { Touch } from './touch.js';
-import { World } from './world.js';
+import { World, standing } from './world.js';
 
 const $ = (id) => document.getElementById(id),
   NAMES = { alex: 'Alex', sam: 'Sam' },
+  MADE = { sam: 'MakeHuman' }, // with whose body data
   PUBLIC = /^[a-z]+$/,
   FLOOR = ['falling', 'lying', 'getting up'], // somebody is on the floor, or soon
   BODY = { falling: 'Falling', lying: 'Lying on the floor', 'getting up': 'Getting up', led: 'Coming along' };
@@ -151,7 +152,7 @@ class Studio {
       await this.show(data, about, turn, shape);
       if (turn !== this.turn) return;
       if (!this.world.shown) {
-        this.stand = Float32Array.from(about.stand[home]);
+        this.stand = standing(about.pose, this.home.plan.start);
         this.person.soft?.moment(-1, this.stand); // before the first moment of the world
       }
     } else this.file = file;
@@ -177,7 +178,10 @@ class Studio {
     import('./person.js').catch(() => {}); // it is needed soon; `show` tells if it is not there
     const [data, about, shape] = await Promise.all([
       need(at('NeuralCharacterEngine', `examples/${who}.glb`)),
-      need(`people/${who}.json`).then((text) => JSON.parse(new TextDecoder().decode(text))),
+      need(at('NeuralCharacterEngine', `examples/${who}.prepared.json`)).then((text) => ({
+        ...JSON.parse(new TextDecoder().decode(text)),
+        made: MADE[who],
+      })),
       file(`people/${who}.shape`), // without it the page works it out, for some seconds
     ]);
     return { file: data.buffer, about, shape: shape?.buffer };

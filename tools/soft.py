@@ -62,5 +62,5 @@ def breath(c):
 
 
 def file(c):
-    """for a character as people.load gives it: its points are then in the order in which the page draws them"""
+    """for a character as nce.load gives it: its points are then in the order in which the page draws them"""
     return pack(tissue(c) | breath(c))

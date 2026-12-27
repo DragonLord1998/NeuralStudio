@@ -147,7 +147,9 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 
   check(
     'what was worked out beforehand is used',
-    ['shape', 'body', 'soft.gz'].every((k) => sent.files.includes(`NeuralStudio/people/alex.${k}`)),
+    ['NeuralStudio/people/alex.shape', 'NeuralStudio/people/alex.soft.gz', 'NeuralCharacterEngine/examples/alex.prepared.json'].every((f) =>
+      sent.files.includes(f),
+    ),
   );
   // Counted per thread: threads share no modules, so one that the page and a worker use is loaded by each of them. All else comes once. What a
   // worker imports in its first lines is loaded in the name of the page and missing in its own list, so that is read from the files

@@ -1,79 +1,9 @@
-"""Characters and their movements, from files or bytes, and what is worked out about them beforehand."""
+"""Movements from bytes, and the other way round."""
 
-import pickle
 import tempfile
-import zlib
 from pathlib import Path
 
-import mujoco
 import nce
-import nce.engine
-import nce.rig
-import numpy as np
-
-EFFORT = 4  # how hard the joints work changes slowly: it is looked at in every so many moments
-TALL, WIDE = (1.40, 2.10), (0.85, 1.30)  # metres; how thick the flesh is, 1 is as in the file
-
-
-def load(file):
-    """a character from a path, or from the bytes of a .glb"""
-    if not isinstance(file, (str, Path)):
-        with tempfile.TemporaryDirectory() as folder:
-            p = Path(folder) / "character.glb"
-            p.write_bytes(bytes(file))
-            return load(p)
-    return nce.load(file)
-
-
-def standing(c, start):
-    """bones x 12: how it stands at the start, as the world will show it first"""
-    e = nce.Engine(c)
-    e.place(*start)
-    return np.asarray(e.matrices)
-
-
-def made_by():
-    """a number for the files of the engine that a body is made with: what was kept fits only the engine that made it"""
-    folder = Path(nce.__file__).parent
-    return zlib.crc32(b"".join((folder / f"{n}.py").read_bytes() for n in ("body", "character", "gltf", "rig", "roles", "turns")))
-
-
-def prepared(c):
-    """What the engine finds out about a body from its skin, for the file beside a character: that takes seconds in a browser.
-    Until NeuralCharacterEngine can keep it by itself; so does `engine` below"""
-    rig = nce.rig.Rig(c)
-    b = nce.engine.Body(rig)
-    left = {"c", "v", "f", "main", "rig", "model", "data"}  # large, and quickly made again; what MuJoCo has made cannot be kept
-    return pickle.dumps([made_by()] + [{k: v for k, v in x.__dict__.items() if k not in left} for x in (rig, b)], 4)
-
-
-def engine(c, kept=None):
-    """an engine for this character; kept: what `prepared` gave for it"""
-    known, *parts = pickle.loads(kept) if kept else [None]
-    if known != made_by():  # it takes some seconds longer then
-        return nce.Engine(c, effort_every=EFFORT)
-    of_rig, of_body = parts
-
-    def rig(c):
-        r = Rig.__new__(Rig)
-        r.__dict__.update(of_rig, c=c, v=c.points / of_rig["size"], f=c.faces, main=of_rig["own"][c.main()])
-        return r
-
-    def body(rig):
-        b = Body.__new__(Body)
-        b.__dict__.update(of_body, rig=rig)
-        b.model = mujoco.MjModel.from_xml_string(b.words())
-        b.data = mujoco.MjData(b.model)
-        b.set(rig.stand, rig.base)
-        b.part_legs()
-        return b
-
-    Rig, Body = nce.engine.Rig, nce.engine.Body
-    nce.engine.Rig, nce.engine.Body = rig, body
-    try:
-        return nce.Engine(c, effort_every=EFFORT)
-    finally:
-        nce.engine.Rig, nce.engine.Body = Rig, Body
 
 
 def motion(data):

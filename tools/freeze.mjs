@@ -12,7 +12,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { bridge } from '../web/physics.js';
+import { bridge } from '../../NeuralCharacterEngine/js/physics.js';
 
 const site = path.resolve(process.argv[2]),
   engine = path.join(site, 'engine'),
@@ -34,8 +34,8 @@ def live():
     import json, sys
     import mujoco
     mujoco.BRIDGE = BRIDGE
-    import quick
-    quick.install()
+    from nce import browser
+    browser.install()
     from neuralstudio import inside
     class Bytes:
         def __init__(self, b): self.b = b
@@ -50,7 +50,7 @@ def live():
                 if h["t"] == "state":
                     seen.add(h["state"])
             if until and until(): return
-    inside.begin("alex", Bytes(bytes(FILE("../NeuralCharacterEngine/examples/alex.glb").to_py())), TEXT("../NeuralHome/home/flat.json"), TEXT("moves/index.json"), Bytes(bytes(FILE("people/alex.body").to_py())))
+    inside.begin("alex", Bytes(bytes(FILE("../NeuralCharacterEngine/examples/alex.glb").to_py())), TEXT("../NeuralHome/home/flat.json"), TEXT("moves/index.json"), Bytes(bytes(FILE("../NeuralCharacterEngine/examples/alex.prepared.json").to_py())))
     go(5)
     inside.say(json.dumps(dict(do="play", name="wave", loop=False)))
     go(40)
@@ -68,8 +68,10 @@ const live = (p) => {
   // the other parts, as the page fetches them
   for (const part of ['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody'])
     for (const [name, { at, files }] of Object.entries(JSON.parse(readFileSync(path.join(beside, part, 'browser.json'))).python)) {
-      p.FS.mkdirTree(`/parts/${name}`);
-      for (const f of files) p.FS.writeFile(`/parts/${name}/${f}`, bytes(beside, part, at, f));
+      for (const f of files) {
+        p.FS.mkdirTree(path.posix.dirname(`/parts/${name}/${f}`));
+        p.FS.writeFile(`/parts/${name}/${f}`, bytes(beside, part, at, f));
+      }
     }
   p.runPython("import sys; sys.path.append('/parts')");
   p.globals.set(
