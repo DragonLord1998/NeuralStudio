@@ -31,6 +31,7 @@ const plan = await fetch(at('NeuralHome', 'home/flat.json'));
 ```
 
 - `browser.json` is asked for anew with every visit, and its `interface` is compared with the number the studio knows. If they differ, or a part is gone, the page says which one. Without NeuralShaders or NeuralCharacterEngine the flat can still be looked at, without NeuralBody there are no soft parts, without NeuralMotion no movements.
+- **A part goes online first, the studio that was built for it about ten minutes later.** So a part has to work with the studio that is online as well as with the next one. It may add names, but takes one away only after the studio online has stopped using it. `docs/tested-with.txt` says with which commit of each part a studio was tested, and `python -m neuralstudio.parts` compares that with the folders beside.
 - A worker must not wait for a part at its top level: what is said to it meanwhile is lost. It loads parts inside a function (`web/soft_worker.js`).
 - `sw.js` keeps what was loaded for a visit without a connection. With one it asks for each file again, by its tag, so nobody gets an old part.
 - The Python of the engine, of NeuralHome and of NeuralBody is fetched as text when the page starts and put beside the studio's own; to compile it takes about 0.2 s. It has to lie there as `.py`: the engine compares its own files with the sum in `examples/<name>.prepared.json`, and works everything out anew when they differ. The start takes some seconds longer then.
@@ -78,8 +79,7 @@ A swipe over the figure is a `push`; how strong follows from the speed of the fi
 
 - `push` takes one `way` or a list of them. The buttons send three, away from the eye and to both sides, and the world takes the one with the most free floor (`World.freest`), so that nobody is thrown into the sideboard when there is room beside it.
 - The engine plans the way up by itself, in small pieces while somebody lies there: two seconds at least, 3.2 at most, after they have come to rest.
-- It looks for the fourteen closest boxes only when a push begins, so whoever flew further landed inside a worktop or an armchair. `World.slide` gives it the closest ones again, eight times a second.
-- Whoever still hangs over a pot, an arm of a chair or a table after 0.6 s of falling is drawn off it, feet first or to where the floor is free, for two seconds at most (`World.slide`). Between a chair and its table, or a sofa and its table, somebody can still get stuck for a while; they get up from there all the same.
+- Walls and furniture come to the engine as boxes, before every push and while somebody walks (`World.surround`). It keeps to what is near by itself, and whoever falls onto a sofa or a table slides down.
 - Pushed against furniture somebody could step and be pushed back by it for half a minute. After 2.5 s of that the first quiet moment with both feet on the floor counts as balance (`World.stumble`), and `World.tidy` leads out of whatever they stand in.
 
 ### A quick start
@@ -135,7 +135,6 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 
 | What the studio does | Where | Whose it is |
 |---|---|---|
-| New boxes for somebody who flies through a room, and nobody hangs over things | `World.slide` | NeuralCharacterEngine |
 | An end to stepping against furniture | `World.stumble` | NeuralCharacterEngine |
 | A movement played backwards or mirrored | `people.backwards`, `people.mirrored` | NeuralCharacterEngine (`Motion`) |
 | A movement whose place moves along, for a chair that is drawn to the table | `Errand.slide`, sets `engine.spot` | NeuralCharacterEngine |

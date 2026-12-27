@@ -14,7 +14,6 @@ import math
 
 import nce
 import numpy as np
-from nce import living
 
 from . import held, measure, people
 from .day import PAUSE, Day
@@ -28,10 +27,6 @@ SLEEPS = ("bed_sleep", "sleep_side", "sleep_restless")
 READY = "../NeuralMotion/motions"  # seen from the studio; what was made to measure lies in the studio's own `moves`
 DROWSY = 4.0  # seconds until somebody who lies there and is left alone falls asleep
 STUMBLES, QUIET = 2.5, 0.3  # seconds, and metres a second
-HANGS, SETTLED = 0.36, 0.6  # metres over the floor: whose hips or chest are still higher after so many seconds of falling hangs over something
-SLIDES, DRAWN, LIFTED = 2.0, 1.0, 4.0  # seconds, m/s, m/s2: such a body is drawn off to the free side, and made lighter, or it would stick there
-STUCK, KNEELS = 0.3, 0.12  # seconds: then something stands in the way on that side, and it goes to another; whose knees are so low only leans there
-RESTS, SLOW, LOOSE = 0.2, 0.12, 3.0  # seconds, m/s, radians a second: so still is still enough to plan the way up, even if an arm still moves
 FREE = 1.8  # metres of floor that somebody needs who is pushed
 STANDS = 1.5  # seconds until it steps out of something it was pushed into
 REACH = 2.2  # metres: furniture further away cannot be bumped into
@@ -82,8 +77,7 @@ class World:
         self.lies, self.asleep = 0.0, False
         self.visitor, self.glance, self.meets = None, 0.0, True
         self.moments = 0
-        self.stumbling = self.sliding = self.stuck = self.resting = 0.0
-        self.shoved = ()  # the parts of a body that hangs over something, while it is drawn off
+        self.stumbling = 0.0
         self.parts = {}
         c = self.c
         self.arm = {j: s for s in "lr" for j in range(len(c.names)) if self.hangs_on(j, c.roles[f"forearm_{s}"])}
@@ -438,7 +432,6 @@ class World:
         self.stumble(dt)
         if (e.busy or e.state == "led") and self.moments % 8 == 0:
             self.surround()
-        self.slide(dt)
         self.rest()
         self.gaze()
         e.step(dt)
@@ -462,44 +455,6 @@ class World:
         self.stumbling += dt
         if self.stumbling > STUMBLES and self.engine.state == "balancing" and np.linalg.norm(body.d.qvel[:3]) < QUIET:
             body.rests = dt
-
-    def slide(self, dt):
-        """Until NeuralCharacterEngine has it: what can be bumped into goes along with somebody who is thrown through a room, as the engine looks
-        for the closest fourteen boxes only when the push begins (nce/living.py, tumble). And nobody stays hanging over a pot, a table or an arm
-        of a chair: they slide off to where the floor is free"""
-        e, body = self.engine, self.engine.living
-        if not body.on:
-            self.sliding, self.stuck, self.shoved = 0.0, 0.0, ()
-            return
-        if self.moments % 4 == 0:
-            body.B.surround(living.around(body.things, body.d.xpos[1]))
-        if body.phase != living.FALL or body.t < SETTLED or body.grip:
-            return
-        P, hips, chest = body.d.xpos * e.rig.size, 1, living.PART["chest"] + 1
-        v = body.d.qvel[:3] * e.rig.size
-        knees = P[[k + 1 for k in living.KNEES]]
-        if self.sliding > SLIDES or max(P[hips][1], P[chest][1] - 0.15) < HANGS or knees[:, 1].max() < KNEELS:
-            for part in self.shoved:
-                body.push(part, 0, None)
-            self.shoved = ()
-            still = np.linalg.norm(v) < SLOW and np.abs(body.d.qvel[6:]).max() < LOOSE and not body.hits
-            self.resting = self.resting + dt if still else 0.0
-            if self.resting > RESTS:
-                body.calm = 1.0
-            return
-        self.sliding += dt
-        self.stuck = self.stuck + dt if np.hypot(v[0], v[2]) < 0.2 else self.stuck // STUCK * STUCK
-        body.t, self.resting, self.shoved = SETTLED, 0.0, (hips - 1, chest - 1)  # it is still falling
-        # feet first: they hang on the side it came from. Or away from what the chest leans on, or to the closest free floor
-        at = P[hips][[0, 2]]
-        ways = [w for w in (knees.mean(0)[[0, 2]] - at, at - P[chest][[0, 2]], self.flat.near(at) - at) if np.hypot(*w) > 0.1]
-        ways = [*ways, *(w[::-1] * [1, -1] for w in ways), *(w[::-1] * [-1, 1] for w in ways)] or [np.ones(2)]
-        a = math.atan2(*ways[int(self.stuck / STUCK) % len(ways)])
-        pull = 12 * (DRAWN * np.array([math.sin(a), 0.0, math.cos(a)]) - v)
-        pull *= min(1.0, 9.0 / max(np.linalg.norm(pull), 1e-6))
-        pull[1] = LIFTED
-        for part in self.shoved:
-            body.push(part, (0.0, 0.0, 0.0), pull * e.weight / 2 / e.body.force)
 
     def pose(self):
         """how the bones lie now: bones x 12 numbers that carry the points of the file into the room, and 12 more for what it holds"""

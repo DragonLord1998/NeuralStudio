@@ -314,8 +314,7 @@ class Pushes(unittest.TestCase):
         seen, end = {}, p.time + 25
         while p.time < end and not (p.w.engine.state == "standing" and seen and not p.w.errand):
             p.go(1 / 30)
-            state = "sliding" if p.w.shoved else p.w.engine.state
-            seen[state] = seen.get(state, 0) + 1 / 30
+            seen[p.w.engine.state] = seen.get(p.w.engine.state, 0) + 1 / 30
         self.assertTrue(p.go(15, lambda q: q.w.engine.state == "standing" and not q.w.errand and q.w.stood > 1.6), "stands in the way")
         return seen
 
@@ -332,7 +331,6 @@ class Pushes(unittest.TestCase):
                 falls = [seen["lying"] for seen in strong if "lying" in seen]
                 self.assertGreaterEqual(len(falls), 2)
                 self.assertLess(max(falls), 4.5)  # coming to rest, and the engine's own 2.0 to 3.2 s for the way up
-                self.assertLess(max(seen.get("sliding", 0) for seen in strong), 2.1)
 
     def test_beside_furniture(self):
         """leaning against a thing nobody stumbles for half a minute, and they find their feet without a jerk"""
