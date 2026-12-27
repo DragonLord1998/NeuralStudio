@@ -58,29 +58,38 @@ def standing(c, start):
 
 def prepared(c):
     """What the engine finds out about a body from its skin, for the file beside a character: that takes seconds in a browser"""
-    b = nce.engine.Body(nce.rig.Rig(c))
-    return pickle.dumps({k: v for k, v in b.__dict__.items() if k not in ("rig", "model", "data")}, 4)
+    rig = nce.rig.Rig(c)
+    b = nce.engine.Body(rig)
+    left = {"c", "v", "f", "main", "rig", "model", "data"}  # large, and quickly made again; what MuJoCo has made cannot be kept
+    return pickle.dumps([{k: v for k, v in x.__dict__.items() if k not in left} for x in (rig, b)], 4)
 
 
 def engine(c, kept=None):
     """an engine for this character; kept: what `prepared` gave for it"""
     if not kept:
         return nce.Engine(c)
+    of_rig, of_body = pickle.loads(kept)
+
+    def rig(c):
+        r = Rig.__new__(Rig)
+        r.__dict__.update(of_rig, c=c, v=c.points / of_rig["size"], f=c.faces, main=of_rig["own"][c.main()])
+        return r
 
     def body(rig):
         b = Body.__new__(Body)
-        b.__dict__.update(pickle.loads(kept), rig=rig)
+        b.__dict__.update(of_body, rig=rig)
         b.model = mujoco.MjModel.from_xml_string(b.words())
         b.data = mujoco.MjData(b.model)
         b.set(rig.stand, rig.base)
         b.part_legs()
         return b
 
-    Body, nce.engine.Body = nce.engine.Body, body
+    Rig, Body = nce.engine.Rig, nce.engine.Body
+    nce.engine.Rig, nce.engine.Body = rig, body
     try:
         return nce.Engine(c)
     finally:
-        nce.engine.Body = Body
+        nce.engine.Rig, nce.engine.Body = Rig, Body
 
 
 def motion(data):
@@ -95,3 +104,13 @@ def backwards(m):
     """the way back: a movement that begins where the other one ends"""
     end = m.hips[-1] * [1, 0, 1]
     return nce.Motion(m.bones, m.turns[::-1], m.hips[::-1] - end, m.fps, m.loop, m.name + "_back", {}, dict(m.about))
+
+
+def mirrored(m):
+    """left and right changed over"""
+    swap = {"l": "r", "r": "l"}
+    about = {k: ([-v[0], *v[1:]] if k in ("seat", "travel") else v) for k, v in m.about.items() if k != "feet"}
+    if "touch" in about:
+        about["touch"] = [dict(t, hand=swap[t["hand"]], at=[-t["at"][0], *t["at"][1:]]) for t in about["touch"]]
+    bones = [r[:-1] + swap[r[-1]] if r[-2:] in ("_l", "_r") else r for r in m.bones]
+    return nce.Motion(bones, m.turns * [1, -1, -1, 1], m.hips * [-1, 1, 1], m.fps, m.loop, m.name + "_mirrored", dict(m.parts), about)

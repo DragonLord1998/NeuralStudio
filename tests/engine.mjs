@@ -5,8 +5,7 @@
 //
 //   PYTHON  how Python is called (default: python3); it needs numpy, scipy and mujoco
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
@@ -14,21 +13,20 @@ import { gunzipSync } from 'node:zlib';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   site = path.resolve(process.argv[2] || path.join(here, '..', 'site')),
   character = path.join(site, 'people/sam.glb'),
-  trial = path.join(here, 'trial.py'),
-  folder = mkdtempSync(path.join(tmpdir(), 'studio-'));
+  trial = path.join(here, 'trial.py');
 let bad = 0;
-try {
-  cpSync(path.join(site, 'engine'), folder, { recursive: true });
-  for (const f of ['pyodide/pyodide.asm.wasm', 'mujoco/mujoco.wasm'])
-    if (!existsSync(path.join(folder, f))) writeFileSync(path.join(folder, f), gunzipSync(readFileSync(path.join(folder, `${f}.gz`))));
-  writeFileSync(path.join(folder, 'mujoco/package.json'), '{"type":"module"}');
+{
   const load = (f) => import(pathToFileURL(f).href),
-    { loadPyodide } = await load(path.join(folder, 'pyodide/pyodide.mjs')),
+    { loadPyodide } = await load(path.join(site, 'engine/pyodide/pyodide.mjs')),
     { bridge } = await load(path.join(here, '..', 'web/physics.js')),
-    mujoco = await (await load(path.join(folder, 'mujoco/mujoco.js'))).default({ wasmBinary: readFileSync(path.join(folder, 'mujoco/mujoco.wasm')) }),
-    p = await loadPyodide({ indexURL: path.join(folder, 'pyodide/') });
-  await p.loadPackage('numpy', { messageCallback() {} });
-  p.unpackArchive(new Uint8Array(readFileSync(path.join(folder, 'world.zip'))), 'zip', { extractDir: '/world' });
+    mujoco = await (
+      await load(path.join(site, 'engine/mujoco/mujoco.js'))
+    ).default({ wasmBinary: readFileSync(path.join(site, 'engine/mujoco/mujoco.wasm')) }),
+    p = await loadPyodide({
+      indexURL: path.join(site, 'engine/pyodide/'),
+      _loadSnapshot: new Uint8Array(gunzipSync(readFileSync(path.join(site, 'engine/pyodide/start.bin.gz')))),
+    });
+  p.unpackArchive(new Uint8Array(readFileSync(path.join(site, 'engine/python.zip'))), 'zip', { extractDir: '/world' });
   p.FS.writeFile('/world/trial.py', readFileSync(trial));
   p.FS.writeFile('/c.glb', readFileSync(character));
   p.globals.set(
@@ -54,7 +52,5 @@ try {
     );
   }
   console.log(`     ${spent.toFixed(1)} s of processor time in WebAssembly`);
-} finally {
-  rmSync(folder, { recursive: true, force: true });
 }
 process.exit(bad ? 1 : 0);

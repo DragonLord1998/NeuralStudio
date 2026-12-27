@@ -6,31 +6,23 @@ const RATE = 1000 / 30, // milliseconds between two moments
   LONGEST = 0.05; // seconds; if the device cannot keep up, the world goes slower instead of jumping
 const here = new URL('.', import.meta.url);
 
-// Not every server packs .wasm for the way, so these files are packed already. A server that knows better may have unpacked them again.
-const plain = self.fetch.bind(self);
-async function unpacked(address) {
-  const r = await plain(address + '.gz');
-  if (!r.ok) throw Error(`${address} could not be loaded (${r.status})`);
-  const data = await r.blob(),
-    [a, b] = new Uint8Array(await data.slice(0, 2).arrayBuffer()),
-    packed = a === 0x1f && b === 0x8b;
-  return new Response(packed ? data.stream().pipeThrough(new DecompressionStream('gzip')) : data, {
-    headers: { 'Content-Type': 'application/wasm' },
-  });
-}
-self.fetch = (what, more) => {
-  const address = String(what?.url || what);
-  return address.endsWith('.wasm') ? unpacked(address) : plain(what, more);
-};
-const file = async (path) => {
-  const r = await plain(new URL(path, here));
+const file = async (path, priority = 'auto') => {
+  const r = await fetch(new URL(path, here), { priority });
   return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
 };
-const need = async (path) => {
-  const data = await file(path);
+const need = async (path, priority) => {
+  const data = await file(path, priority);
   if (!data) throw Error(`${path} could not be loaded`);
   return data;
 };
+
+// a file that is packed; a server that knows better may have unpacked it for the way
+async function unpacked(path, priority) {
+  const data = new Blob([await need(path, priority)]),
+    [a, b] = new Uint8Array(await data.slice(0, 2).arrayBuffer());
+  if (a !== 0x1f || b !== 0x8b) return new Uint8Array(await data.arrayBuffer());
+  return new Uint8Array(await new Response(data.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
 
 let python = null, // functions of neuralstudio/inside.py
   resting = false,
@@ -38,32 +30,38 @@ let python = null, // functions of neuralstudio/inside.py
   turn = 0; // counts the worlds: what was meant for an old one is dropped
 const tell = (t, more) => postMessage({ t, ...more });
 
+// These files come while the page still puts the flat together; what costs time to compute waits until somebody asks for the world.
+const early = {
+  code: need('engine/python.zip', 'low'),
+  memory: unpacked('engine/pyodide/start.bin.gz', 'low'),
+  library: import('./engine/pyodide/pyodide.mjs'),
+  physics: import('./engine/mujoco/mujoco.js'),
+  wasm: need('engine/pyodide/pyodide.asm.wasm', 'low'), // only so that the browser has it
+};
+for (const x of Object.values(early)) x.catch(() => {}); // told when it is waited for
+
 async function begin() {
   const began = performance.now(),
     took = {},
     lap = (name) => (took[name] = Math.round(performance.now() - began));
   tell('start', { step: 'python' });
-  const code = need('engine/world.zip'),
-    physics = import('./engine/mujoco/mujoco.js').then(async (m) =>
-      m.default({ wasmBinary: await (await unpacked(new URL('engine/mujoco/mujoco.wasm', here).href)).arrayBuffer() }),
-    );
-  physics.catch(() => {}); // told below, when it is waited for
-  const { loadPyodide } = await import('./engine/pyodide/pyodide.mjs'),
-    p = await loadPyodide({ indexURL: new URL('engine/pyodide/', here).href });
+  const again = (name, get) => early[name].catch(get), // a second try, if the first one found no connection
+    physics = again('physics', () => import('./engine/mujoco/mujoco.js')).then((m) => m.default());
+  physics.catch(() => {});
+  const { loadPyodide } = await early.library,
+    memory = await again('memory', () => unpacked('engine/pyodide/start.bin.gz'));
+  lap('loaded');
+  const p = await loadPyodide({ indexURL: new URL('engine/pyodide/', here).href, _loadSnapshot: memory });
   lap('python');
-  await p.loadPackage('numpy', { messageCallback() {} });
-  lap('numpy');
   const mujoco = await physics;
   lap('mujoco');
   tell('start', { step: 'engine' });
-  p.unpackArchive(await code, 'zip', { extractDir: '/world' });
+  p.unpackArchive(await again('code', () => need('engine/python.zip')), 'zip', { extractDir: p.runPython('import site; site.getsitepackages()[0]') });
   p.globals.set(
     'BRIDGE',
     bridge(mujoco, () => p._module.HEAPU8.buffer),
   );
   python = p.runPython(`
-import sys
-sys.path.insert(0, '/world')
 import mujoco
 mujoco.BRIDGE = BRIDGE
 import quick

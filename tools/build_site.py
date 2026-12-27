@@ -7,7 +7,6 @@ The other repos of the series have to lie beside this one. Pyodide, NumPy and Mu
 with their known sums; what is fetched stays in build/fetched."""
 
 import argparse
-import gzip
 import hashlib
 import io
 import json
@@ -46,8 +45,30 @@ FETCHED = {
 }
 PEOPLE = dict(alex=None, sam="MakeHuman")  # and with whose body data they were made
 HOMES = ("flat", "cabin")
-# of numpy only what runs is needed
-SPARE = ("/tests/", "/_pyinstaller/", "/f2py/", "/distutils/", "/typing/", "/testing/", ".pyi", "/include/", "/doc/")
+# of numpy and of Python's library only what the world could need; tools/freeze.mjs tries whether it lives without the rest
+SPARE = (
+    *("/tests/", "/_pyinstaller/", "/f2py/", "/distutils/", "/typing/", "/testing/", ".pyi", ".pxd", "/include/", "/doc/", "/conftest.py"),
+    *("/numpy/fft/", "/numpy/polynomial/", "/numpy/core/", "/numpy/ctypeslib/", "/numpy/matlib.py", "/lapack_lite.", "/RECORD"),
+)
+SPARE_LIBRARY = (
+    *("/_pyrepl/", "/unittest/", "/xmlrpc/", "/wsgiref/", "/multiprocessing/", "/xml/", "/html/", "/ensurepip/", "/venv/", "/sqlite3/", "/curses/"),
+    *("/pdb.py", "/doctest.py", "/pydoc.py", "/imaplib.py", "/mailbox.py", "/ftplib.py", "/smtplib.py", "/poplib.py", "/pickletools.py"),
+    *("/optparse.py", "/profile.py", "/cProfile.py", "/pstats.py", "/turtle.py", "/webbrowser.py", "/nturl2path.py"),
+)
+LETTERS = (
+    "__init__",
+    "aliases",
+    "ascii",
+    "latin_1",
+    "idna",
+    "punycode",
+    "charmap",
+    "cp437",
+    "cp1252",
+    "raw_unicode_escape",
+    "unicode_escape",
+    "utf_",
+)
 
 
 def fetched(name, folder):
@@ -66,6 +87,10 @@ def fetched(name, folder):
     return data
 
 
+def node(tool, *more):
+    subprocess.run(["node", str(ROOT / "tools" / tool), *(str(m) for m in more)], check=True)
+
+
 def from_tar(data, *names):
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
         return [tar.extractfile("package/" + n).read() for n in names]
@@ -80,10 +105,15 @@ def packed(files):
     return out.getvalue()
 
 
-def lighter(wheel):
-    """a wheel without tests and headers"""
-    with zipfile.ZipFile(io.BytesIO(wheel)) as z:
-        return packed({n: z.read(n) for n in z.namelist() if not any(s in "/" + n for s in SPARE)})
+def lighter(box, spare):
+    """a zip without what is spare"""
+
+    def wanted(n):
+        letters = n.startswith("encodings/") and not n.removeprefix("encodings/").startswith(LETTERS)
+        return not letters and not n.endswith("/") and not any(s in "/" + n for s in spare)
+
+    with zipfile.ZipFile(io.BytesIO(box)) as z:
+        return packed({n: z.read(n) for n in z.namelist() if wanted(n)})
 
 
 def python_files():
@@ -103,28 +133,24 @@ def python_files():
 
 
 def engine(to, folder):
-    """Python and the physics. Not every server packs .wasm for the way, so it is packed already"""
+    """Python and the physics, as they come; `frozen` makes them quick"""
     (to / "pyodide").mkdir(parents=True)
     (to / "mujoco").mkdir()
     box = fetched("pyodide.tgz", folder)
-    start, code, wasm, lib, lock = from_tar(box, "pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
-    name = next(n for n in FETCHED if n.startswith("numpy"))
-    wheel = lighter(fetched(name, folder))
-    lock = json.loads(lock)
-    numpy = dict(lock["packages"]["numpy"], file_name=name, sha256=hashlib.sha256(wheel).hexdigest())
+    start, code, wasm, library, lock = from_tar(box, "pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
     files = {
         "pyodide.mjs": start.replace(b"//# sourceMappingURL=pyodide.mjs.map", b""),
         "pyodide.asm.mjs": code,
-        "pyodide.asm.wasm.gz": gzip.compress(wasm, 9, mtime=0),
-        "python_stdlib.zip": lib,
-        "pyodide-lock.json": json.dumps(dict(lock, packages=dict(numpy=numpy))).encode(),
-        name: wheel,
+        "pyodide.asm.wasm": wasm,
+        "python_stdlib.zip": lighter(library, SPARE_LIBRARY),
+        "pyodide-lock.json": json.dumps(dict(json.loads(lock), packages={})).encode(),
     }
     for n, data in files.items():
         (to / "pyodide" / n).write_bytes(data)
     code, wasm = from_tar(fetched("mujoco.tgz", folder), "mujoco.js", "mujoco.wasm")
     (to / "mujoco/mujoco.js").write_bytes(code)
-    (to / "mujoco/mujoco.wasm.gz").write_bytes(gzip.compress(wasm, 9, mtime=0))
+    (to / "mujoco/mujoco.wasm").write_bytes(wasm)
+    (to / "numpy.zip").write_bytes(lighter(fetched(next(n for n in FETCHED if n.startswith("numpy")), folder), SPARE))
     (to / "world.zip").write_bytes(packed(python_files()))
 
 
@@ -135,18 +161,13 @@ def people(to):
     from neuralstudio import people
 
     to.mkdir()
-    node = shutil.which("node")
-    if not node:
-        print("Without Node.js the page itself works out the shape of the skin; it opens some seconds later")
     for name, made in PEOPLE.items():
         file = BESIDE / f"NeuralCharacterEngine/examples/{name}.glb"
         shutil.copyfile(file, to / file.name)
         c = people.load(file)
         (to / f"{name}.body").write_bytes(people.prepared(c))
-        about = dict(bones=c.names, roles={k: int(v) for k, v in c.roles.items()}, stand={}, made=made, shape=bool(node))
-        if node:
-            shape = [node, ROOT / "tools/shape.mjs", BESIDE / "NeuralShaders/src", file, to / f"{name}.shape"]
-            subprocess.run([str(s) for s in shape], check=True)
+        about = dict(bones=c.names, roles={k: int(v) for k, v in c.roles.items()}, stand={}, made=made)
+        node("shape.mjs", BESIDE / "NeuralShaders/src", file, to / f"{name}.shape")
         for h in HOMES:
             about["stand"][h] = [round(float(v), 5) for v in people.standing(c, Flat(BESIDE / f"NeuralHome/home/{h}.json").start).ravel()]
         (to / f"{name}.json").write_text(json.dumps(about, separators=(",", ":")), encoding="utf-8")
@@ -164,10 +185,12 @@ def licences(to):
 def build(site, moves, folder):
     if gone := parts.missing():
         raise SystemExit("These repos have to lie beside this one: " + ", ".join(gone))
-    if site.exists():
-        if any(site.iterdir()) and not (site / "files.json").is_file():
-            raise SystemExit(f"{site} holds something else; it was left alone")
-        shutil.rmtree(site)
+    if not shutil.which("node"):
+        raise SystemExit("Building the page needs Node.js (https://nodejs.org), version 20 or later")
+    if site.exists() and any(site.iterdir()) and not (site / "files.json").is_file():
+        raise SystemExit(f"{site} holds something else; it was left alone")
+    old, site = site, site.with_name(site.name + ".new")  # the old one stays until the new one is complete
+    shutil.rmtree(site, ignore_errors=True)
     shutil.copytree(ROOT / "web", site, ignore=shutil.ignore_patterns("python"))
     shutil.copytree(BESIDE / "NeuralShaders/src", site / "shaders")
     shutil.copytree(BESIDE / "NeuralHome/src", site / "house")
@@ -180,6 +203,7 @@ def build(site, moves, folder):
     plans = [json.loads((BESIDE / f"NeuralHome/home/{h}.json").read_text(encoding="utf-8")) for h in HOMES]
     for clip, thing in movements.holes(index, plans).items():
         print(f"There is no movement {clip}; {thing} cannot be used that way")
+    node("freeze.mjs", site)
     licences(site / "licences")
     (site / ".nojekyll").write_text("")
     # which files there are, and their sums: a second visit fetches only what has changed (sw.js)
@@ -189,7 +213,9 @@ def build(site, moves, folder):
     (site / "files.json").write_text(json.dumps(sums, indent=0), encoding="utf-8")
     worker = site / "sw.js"
     worker.write_text(worker.read_text(encoding="utf-8").replace("const FILES = {};", f"const FILES = {json.dumps(sums, separators=(',', ':'))};"))
-    return sum(p.stat().st_size for p in site.rglob("*") if p.is_file())
+    shutil.rmtree(old, ignore_errors=True)
+    site.rename(old)
+    return sum(p.stat().st_size for p in old.rglob("*") if p.is_file())
 
 
 if __name__ == "__main__":

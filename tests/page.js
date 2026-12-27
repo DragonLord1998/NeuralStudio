@@ -21,6 +21,7 @@ const site = path.resolve(process.argv[2] || path.join(__dirname, '..', 'site'))
     json: 'application/json',
     svg: 'image/svg+xml',
     webp: 'image/webp',
+    wasm: 'application/wasm',
   };
 
 const sent = { bytes: 0, files: [] };
@@ -155,6 +156,7 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   check(
     'a tap on the floor: goes there',
     await until((g) => Math.hypot(studio.person.joint('hips')[0] - g[0], studio.person.joint('hips')[2] - g[2]) < 0.5, goal, 20000),
+    await page.evaluate(() => `${studio.state}, ${studio.touch.thing?.thing} at ${studio.touch.thing?.at.map((v) => v.toFixed(2))}`),
   );
   await until(() => studio.state === 'standing' && !studio.doing, null, 15000);
   await page.evaluate(() => Object.assign(studio.scene.camera, { pitch: 0.06, far: 3, yaw: studio.person.front + 0.4 }));
@@ -212,7 +214,11 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     await look(`${w}x${h}`);
     await page.click('[data-sheet=character]');
   }
-  const speed = await page.evaluate(() => ({ world: studio.cost, card: studio.scene.fit.busy, scale: studio.scene.fit.scale }));
+  const speed = await page.evaluate(() => ({
+    world: studio.cost,
+    card: studio.scene.fit[studio.scene.fit.mode].busy,
+    scale: studio.scene.fit.scale,
+  }));
   console.log(
     `     one moment of the world ${speed.world.toFixed(1)} ms, a picture ${speed.card.toFixed(0)} ms at ${Math.round(speed.scale * 100)} % of its size`,
   );
