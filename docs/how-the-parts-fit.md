@@ -95,16 +95,18 @@ A seat has a height and a tap a place, so `tools/movements.py` makes a movement 
 
 ## NeuralHome and NeuralShaders, in the page
 
-Plain ES modules, no bundler. The studio owns the one `GPUDevice`, canvas and camera, and opens the render pass:
+Plain ES modules, no bundler. The studio owns the one `GPUDevice` and the canvas and opens the render pass:
 
 ```js
+const { width, height } = screen.begin(dt, { eye, ahead, places }); // createScreen of NeuralShaders: as many points as the graphics card can keep up with
 home.person({ hips: [x, y, z], head: [...], ... }); // cushions give way, a blanket lies on somebody
 home.prepare(encoder, { dt, view, casters: [character.cast], light });
 character.prepare(encoder, { time, dt, view, eye, width, height, light });
-// in one pass, in this order:
+// in one pass, encoder.beginRenderPass(screen.pass(context.getCurrentTexture())), in this order:
 home.drawSolid(pass);
 character.draw(pass); // with its hair
 home.drawClear(pass); // glass and water
+screen.done(dt); // after the submit
 ```
 
 - `character.cast` goes into the `casters` of the home as it is.
@@ -113,7 +115,7 @@ home.drawClear(pass); // glass and water
 - `Eye` of NeuralHome is the camera: `eye.watch(thing, what, phase)` with the same words, `eye.step(dt, low)` in every picture; `low` while the engine says that somebody falls, lies on the floor or gets up.
 - What hair can lie on comes from `home.surfaces` and goes to `character.values({ boxes, floor })`, again whenever the home says `surfaces`.
 - `character.eyes({ closed: 1 })` closes the eyes and `blink: true` lets them blink. The studio closes them for as long as somebody sleeps: the world says `asleep` after four seconds in bed without a touch, and breathes nine times a minute then.
-- Being held counts more than an errand on its way: wherever one takes hold of somebody who walks, they come along by the nearer hand (`World.do_take`), and a press close beside them is enough (`Touch.meets`).
+- Being held counts more than an errand on its way: wherever one takes hold of somebody who walks, they come along by the nearer hand (`World.do_take`), and a press close beside them is enough (`character.pick` with `beside`).
 - What is in a hand: `Held` of NeuralHome gets the bones after everything else has moved them, closes the fingers and says where the thing is (`World.pose`). The page hands that to `home.carry(name, matrix, open)`.
 - Water: `home.water()` says what runs, what stands and what rubs, in the room; `flesh.moment({ water })` of NeuralBody works out how wet each point of the skin gets, and `character.values` shows it on skin, suit and hair.
 - `readCharacter` counts the bones as the skin of the file lists them, the engine by their place in the file. `character.order(names)` settles it once; `pose`, `places` and `pick` then count as the engine does.

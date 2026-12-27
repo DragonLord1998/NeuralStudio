@@ -182,7 +182,7 @@ class Studio {
 
   async fetchPerson(who) {
     if (!PUBLIC.test(who)) throw Error('nobody of that name');
-    import('./person.js').catch(() => {}); // it is needed soon; `show` tells if it is not there
+    import('./person.js').catch(() => {}); // it is needed soon; `show` tells if something is wrong with it
     const [data, about, shape] = await Promise.all([
       need(at('NeuralCharacterEngine', `examples/${who}.glb`)),
       need(at('NeuralCharacterEngine', `examples/${who}.prepared.json`)).then((text) => JSON.parse(new TextDecoder().decode(text))),
@@ -192,7 +192,7 @@ class Studio {
   }
 
   async show(file, about, turn, shape) {
-    const { Person } = await import('./person.js'), // it brings NeuralShaders; without that the home is open all the same
+    const { Person } = await import('./person.js'),
       person = await Person.create(this.scene.device, this.scene.options, file, about, shape);
     if (turn !== this.turn) return person.destroy();
     this.person?.destroy();

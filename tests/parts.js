@@ -46,17 +46,18 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
     server.close();
     return [there, says.replace(/\s+/g, ' ').trim()];
   };
-  const sorry = () => !document.querySelector('main#sorry').hidden,
+  const sorry = () => !document.querySelector('main#sorry').hidden && !document.querySelector('main#sorry button').hidden, // one can try again
     open = () => document.documentElement.dataset.ready === 'home' && document.getElementById('line').className === 'wrong',
     lives = () => document.documentElement.dataset.ready === 'world';
-  let [there, says] = await visit({ 'NeuralHome/': null }, sorry);
-  check('without NeuralHome it says so', there && /NeuralHome cannot be reached/.test(says), says);
+  let there, says;
+  for (const part of ['NeuralHome', 'NeuralShaders']) {
+    [there, says] = await visit({ [`${part}/`]: null }, sorry);
+    check(`without ${part} there is no picture, and it says so`, there && says.includes(`${part} cannot be reached`), says);
+  }
   [there, says] = await visit({ 'NeuralHome/browser.json': '{"interface": 99}' }, sorry);
   check('with another NeuralHome than it knows it says so', there && /NeuralHome and this page do not fit/.test(says), says);
-  for (const part of ['NeuralShaders', 'NeuralCharacterEngine']) {
-    [there, says] = await visit({ [`${part}/`]: null }, open);
-    check(`without ${part} the flat is open, and it says so`, there && says.includes(part), says);
-  }
+  [there, says] = await visit({ 'NeuralCharacterEngine/': null }, open);
+  check('without NeuralCharacterEngine the flat is open, and it says so', there && says.includes('NeuralCharacterEngine'), says);
   for (const part of ['NeuralBody', 'NeuralMotion', 'NeuralCloth']) {
     [there, says] = await visit({ [`${part}/`]: null }, lives);
     check(`without ${part} somebody lives there all the same`, there, says);

@@ -386,8 +386,8 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   }
   const speed = await page.evaluate(() => ({
     world: studio.cost,
-    card: studio.scene.fit[studio.scene.fit.mode].busy,
-    scale: studio.scene.fit.scale,
+    card: studio.scene.screen.fit[studio.scene.screen.fit.mode].busy,
+    scale: studio.scene.screen.fit.scale,
   }));
   console.log(
     `     one moment of the world ${speed.world.toFixed(1)} ms, a picture ${speed.card.toFixed(0)} ms at ${Math.round(speed.scale * 100)} % of its size`,

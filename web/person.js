@@ -46,9 +46,9 @@ export class Person {
     return a && a.map((v, i) => v * 0.9 + b[i] * 0.1);
   }
 
-  // where a ray meets the skin: { at, far, bone (as the world counts) }, or null
-  pick(eye, way) {
-    return this.numbers ? this.drawing.pick(eye, way) : null;
+  // where a ray meets the skin, or comes close to it: { at, far, bone (as the world counts) }, or null
+  pick(eye, way, close) {
+    return this.numbers ? this.drawing.pick(eye, way, close) : null;
   }
 
   show(values) {

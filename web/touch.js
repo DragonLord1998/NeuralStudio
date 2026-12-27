@@ -9,8 +9,7 @@ const STILL = 8, // pixels: less is a tap
   SWIPE = 450, // milliseconds: a move that ends earlier, and still at full speed, is a push
   LAST = 90, // milliseconds at the end of it in which its speed is measured
   FAST = 450, // pixels a second at least
-  BESIDE = { touch: 22, pen: 14, mouse: 10 }, // pixels: so far beside the figure still counts as on it, for a finger more than for a mouse
-  ROUND = 12; // places round the finger that are tried
+  BESIDE = { touch: 22, pen: 14, mouse: 10 }; // pixels: so far beside the figure still counts as on it, for a finger more than for a mouse
 // newtons for so many pixels a second: with 150 somebody takes a step, with 300 some fall, with 600 most
 const strength = (speed) => Math.min(800, 40 + 0.17 * speed);
 
@@ -65,28 +64,20 @@ export class Touch {
     if (this.grip) this.timer = setTimeout(() => this.take(), QUICK);
   }
 
-  // Where a finger meets the figure: under it, or else close beside it. If there is a thing under the finger that one can use, that is what is
-  // meant, unless the figure walks: then it is hard to hit.
+  // Where a finger meets the figure: under it, or else close beside it, but not through what stands before it. If there is a thing under the finger
+  // that one can use, that is what is meant, unless the figure walks: then it is hard to hit.
   meets(e) {
     const { scene } = this,
-      { eye, ahead } = scene.seen,
-      at = (dx, dy) => {
-        const way = Eye.ray(scene.seen, ...this.where({ clientX: e.clientX + dx, clientY: e.clientY + dy })),
-          skin = scene.person.pick(eye, way),
-          thing = skin && scene.home.pick(eye, way);
-        return skin && (!thing || skin.far < thing.far + 0.03) ? { ...skin, deep: skin.far * dot(way, ahead) } : null;
+      { eye, ahead, high } = scene.seen,
+      meant = this.thing && this.thing.thing !== 'room' && this.thing.kind !== 'rug',
+      pixels = meant && !this.on.walks() ? 0 : BESIDE[e.pointerType] || BESIDE.mouse,
+      from = (at) => at.map((v, i) => v - eye[i]),
+      shown = ({ at, far }) => {
+        const way = from(at).map((v) => v / far);
+        return !(scene.home.pick(eye, way)?.far < far - 0.03);
       },
-      hit = at(0, 0),
-      far = BESIDE[e.pointerType] || BESIDE.mouse,
-      meant = this.thing && this.thing.thing !== 'room' && this.thing.kind !== 'rug';
-    if (hit || (meant && !this.on.walks())) return hit;
-    for (const part of [0.5, 1])
-      for (let k = 0; k < ROUND; k++) {
-        const a = (2 * Math.PI * k) / ROUND,
-          near = at(Math.cos(a) * far * part, Math.sin(a) * far * part);
-        if (near) return near;
-      }
-    return null;
+      skin = scene.person.pick(eye, Eye.ray(scene.seen, ...this.where(e)), { beside: (2 * high * pixels) / scene.canvas.clientHeight, shown });
+    return skin && { ...skin, deep: dot(from(skin.at), ahead) };
   }
 
   take() {
