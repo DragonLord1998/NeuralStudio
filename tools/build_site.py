@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import shutil
+import subprocess
 import sys
 import tarfile
 import urllib.request
@@ -134,12 +135,18 @@ def people(to):
     from neuralstudio import people
 
     to.mkdir()
+    node = shutil.which("node")
+    if not node:
+        print("Without Node.js the page itself works out the shape of the skin; it opens some seconds later")
     for name, made in PEOPLE.items():
         file = BESIDE / f"NeuralCharacterEngine/examples/{name}.glb"
         shutil.copyfile(file, to / file.name)
         c = people.load(file)
         (to / f"{name}.body").write_bytes(people.prepared(c))
-        about = dict(bones=c.names, roles={k: int(v) for k, v in c.roles.items()}, stand={}, made=made)
+        about = dict(bones=c.names, roles={k: int(v) for k, v in c.roles.items()}, stand={}, made=made, shape=bool(node))
+        if node:
+            shape = [node, ROOT / "tools/shape.mjs", BESIDE / "NeuralShaders/src", file, to / f"{name}.shape"]
+            subprocess.run([str(s) for s in shape], check=True)
         for h in HOMES:
             about["stand"][h] = [round(float(v), 5) for v in people.standing(c, Flat(BESIDE / f"NeuralHome/home/{h}.json").start).ravel()]
         (to / f"{name}.json").write_text(json.dumps(about, separators=(",", ":")), encoding="utf-8")

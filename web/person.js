@@ -1,12 +1,15 @@
 // Somebody in the picture: the skin of a .glb with the parts of NeuralShaders, moved by the bones of the world.
 import { createCharacter, makeHumanMarks, readCharacter } from './shaders/index.js';
+import { shapeFrom } from './shape.js';
 
 export class Person {
   // about: { bones: names in the order of the world, roles: { hips: 3, ... }, made }, from the world or from people/<name>.json
-  static async create(device, options, file, about) {
+  // shape: what tools/shape.mjs wrote, or null; then it is worked out here, which takes seconds
+  static async create(device, options, file, about, shape = null) {
     const it = new Person(),
       mesh = readCharacter(file);
     if (!mesh.marks && about.made === 'MakeHuman') mesh.marks = makeHumanMarks(mesh); // lips and nails, found by its layout
+    if (shape) mesh.shape = shapeFrom(shape);
     it.mesh = mesh;
     it.drawing = await createCharacter(device, options, mesh);
     it.know(about);
