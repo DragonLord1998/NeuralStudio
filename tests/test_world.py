@@ -297,6 +297,46 @@ class Doors(unittest.TestCase):
             self.assertGreater(p.place[0], -0.41)
 
 
+class Breath(unittest.TestCase):
+    def test_faster_and_deeper_after_effort_and_calm_again(self):
+        p = Page()
+        w = p.w
+        w.live = False
+        p.go(5)
+        calm = list(w.lungs.x)
+        self.assertIn(round(calm[0]), range(9, 18))  # a minute
+        w.say(dict(do="play", name="jump", loop=True))
+        p.go(45)
+        tired = list(w.lungs.x)
+        self.assertGreater(tired[0], 1.35 * calm[0])
+        self.assertGreater(tired[1], 1.6 * calm[1])
+        w.say(dict(do="stop"))
+        p.go(100)
+        self.assertLess(w.lungs.x[0], 1.25 * calm[0])
+        told = p.all("breath")
+        self.assertGreater(max(n["rate"] for n in told), 1.35 * calm[0])
+        self.assertTrue(all(0.3 < n["litres"] < 2 for n in told))
+
+    def test_goes_in_and_out_and_as_much_as_asked(self):
+        p = Page()
+        w = p.w
+        w.live = False
+
+        def most(seconds):
+            air = [w.lungs.air for _ in range(int(seconds * 30)) if p.go(1 / 30) is not None]
+            self.assertGreaterEqual(min(air), 0)
+            self.assertLess(max(abs(a - b) for a, b in zip(air, air[1:])), 0.08)  # litres in a thirtieth of a second
+            return max(air)
+
+        usual = most(12)
+        self.assertTrue(0.3 < usual < 0.8, usual)
+        w.say(dict(do="breathe", much=2))
+        self.assertGreater(most(12), 1.5 * usual)
+        w.say(dict(do="breathe", much=0))
+        p.go(0.2)
+        self.assertEqual(most(3), 0)
+
+
 class Bed(unittest.TestCase):
     """the ready movements lie down with the head to the left, and were made for a bed that stands a little differently"""
 

@@ -36,8 +36,9 @@ export class Person {
     });
   }
 
-  // bones x 12, as the world counts them. dt: seconds since the last picture; the eyes are closed while it sleeps, and now and then for a moment
-  pose(numbers, dt = 0, asleep = false) {
+  // bones x 12, as the world counts them. dt: seconds since the last picture; the eyes are closed while it sleeps, and now and then for a moment.
+  // time: of the world, for what lies under the skin
+  pose(numbers, dt = 0, asleep = false, time = 0) {
     this.numbers = numbers;
     let m = numbers.subarray(0, 12 * this.count);
     if (!this.same) {
@@ -48,6 +49,8 @@ export class Person {
     this.own = m;
     this.skin = null;
     this.drawing.pose(m);
+    const skin = this.soft?.at(time, dt);
+    if (skin) this.drawing.offset((this.by = skin.by), skin.normals);
   }
 
   // where a bone begins, in the room
@@ -85,8 +88,9 @@ export class Person {
   // the skin as it is now; only worked out when somebody touches it
   points() {
     if (this.skin) return this.skin;
-    const { points: x, bones, weights } = this.mesh,
-      m = this.own,
+    const { points, bones, weights } = this.mesh,
+      { own: m, by } = this,
+      x = by ? points.map((v, i) => v + by[i]) : points,
       out = new Float32Array(x.length);
     for (let i = 0; i < x.length; i += 3)
       for (let k = 0; k < 4; k++) {
@@ -146,6 +150,7 @@ export class Person {
   }
 
   destroy() {
+    this.soft?.end();
     this.drawing.destroy();
   }
 }

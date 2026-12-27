@@ -5,6 +5,7 @@ import { el } from './controls.js';
 import { Person } from './person.js';
 import { Scene } from './scene.js';
 import { SHEETS } from './sheets.js';
+import { Soft } from './soft.js';
 import { Touch } from './touch.js';
 import { World } from './world.js';
 
@@ -12,6 +13,8 @@ const $ = (id) => document.getElementById(id),
   NAMES = { alex: 'Alex', sam: 'Sam' },
   PUBLIC = /^[a-z]+$/,
   BODY = { falling: 'Falling', lying: 'Lying on the floor', 'getting up': 'Getting up', led: 'Coming along' };
+
+const times = (soft) => 4 ** (soft - 0.5); // how many times softer
 
 const kept = (() => {
   // what was chosen last time; without a memory everything starts anew
@@ -37,13 +40,15 @@ class Studio {
       sweat: 0,
       wet: 0,
       cold: 0,
+      soft: 0.5,
+      breath: 1,
       loop: true,
       speed: 1,
       blend: 0.8,
       search: '',
       known: false,
     };
-    for (const k of ['who', 'home', 'light', 'live', 'iris', 'hair', 'loop', 'speed', 'blend', 'known'])
+    for (const k of ['who', 'home', 'light', 'live', 'iris', 'hair', 'soft', 'breath', 'loop', 'speed', 'blend', 'known'])
       if (typeof kept[k] === typeof this.set[k]) this.set[k] = kept[k];
     if (!(this.set.who in NAMES)) this.set.who = 'alex';
     if (!['flat', 'cabin'].includes(this.set.home)) this.set.home = 'flat';
@@ -71,6 +76,7 @@ class Studio {
       start: ({ step }) => (this.waking = step),
       hello: (m) => this.hello(m),
       news: (n) => this.news(n),
+      moment: ({ time, numbers, air }) => this.person?.soft?.moment(time, numbers.subarray(0, 12 * this.person.count), air),
       refused: (m) => this.refused(m),
       stopped: (m) => {
         console.error(m.whole || m.text || m);
@@ -139,7 +145,10 @@ class Studio {
       if (turn !== this.turn) return;
       await this.show(data, about, turn, shape);
       if (turn !== this.turn) return;
-      if (!this.world.shown) this.stand = Float32Array.from(about.stand[home]);
+      if (!this.world.shown) {
+        this.stand = Float32Array.from(about.stand[home]);
+        this.person.soft?.moment(-1, this.stand); // before the first moment of the world
+      }
     } else this.file = file;
     if (!this.world.awake) this.status(`${this.name} is waking up. Look around meanwhile.`, 'busy');
     else if (!this.doing) this.greet();
@@ -183,6 +192,33 @@ class Studio {
     person.drawing.look({ iris: set.iris, ...(set.tone === null ? {} : { tone: set.tone }) });
     if (set.hair) this.dye(set.hair);
     this.feel({});
+    if (set.who !== 'own') this.soften(person, set.who);
+  }
+
+  // Soft parts come a little after the picture: without them somebody can be seen just as well. What NeuralBody has to work out about a body
+  // needs SciPy and is made with the site, so somebody from a file of one's own has none
+  soften(person, who) {
+    person.soft = new Soft(who, person.mesh, times(this.set.soft), {
+      ready: ({ files }) => {
+        this.more = files;
+        if (this.world.awake) navigator.serviceWorker?.controller || this.store(); // else that follows when the world is there
+        if (this.shown === 'body') this.refresh();
+      },
+      none: ({ text }) => (console.warn('without soft parts:', text), person.soft?.end(), (person.soft = null)),
+    });
+  }
+
+  // 0 firm to 1 soft; in the middle as NeuralBody has it for this body
+  flesh(soft) {
+    this.set.soft = soft;
+    this.person?.soft?.firm(times(soft));
+    this.keep();
+  }
+
+  breathe(much) {
+    this.set.breath = much;
+    this.world.say({ do: 'breathe', much });
+    this.keep();
   }
 
   async hello(m) {
@@ -199,6 +235,7 @@ class Studio {
     } else this.person?.know({ bones: m.bones, roles: m.roles });
     this.world.say({ do: 'live', on: this.set.live });
     this.world.say({ do: 'day', evening: this.set.light === 'evening' });
+    if (this.set.breath !== 1) this.world.say({ do: 'breathe', much: this.set.breath });
     this.eye = null; // it may not have heard yet where the visitor is
     this.ready();
     if (!this.doing && this.here === this.turn) this.greet();
@@ -235,7 +272,7 @@ class Studio {
     const { world, person, home, scene } = this,
       now = world.pose(dt) || this.stand;
     if (now && person) {
-      person.pose(now, dt, this.asleep);
+      person.pose(now, dt, this.asleep, world.shown || 0);
       const n = 12 * person.count,
         holds = world.awake ? world.holds : null;
       if (this.held && this.held !== holds) home.carry(this.held, null);
@@ -271,7 +308,10 @@ class Studio {
     } else if (n.t === 'act') home?.phase(n.thing, n.what, n.phase);
     else if (n.t === 'part') home?.set(n.thing, n.part, n.to, n.seconds ? { seconds: n.seconds } : {});
     else if (n.t === 'asleep') this.asleep = n.on;
-    else if (n.t === 'note') this.status(`${n.text}.`, '', 5);
+    else if (n.t === 'breath') {
+      this.breaths = n;
+      $('breaths')?.put(n);
+    } else if (n.t === 'note') this.status(`${n.text}.`, '', 5);
     else if (n.t === 'wrong') console.warn('the world did not accept something:', n.text);
     else if (n.t === 'state') {
       this.state = n.state;
@@ -505,7 +545,7 @@ class Studio {
           keep: performance
             .getEntriesByType('resource')
             .map((e) => e.name)
-            .concat(this.files || [], location.href.split(/[?#]/)[0]), // the worker has a list of its own
+            .concat(this.files || [], this.more || [], location.href.split(/[?#]/)[0]), // each worker has a list of its own
         }),
       )
       .catch((e) => console.warn('the next visit will load everything again:', e.message));

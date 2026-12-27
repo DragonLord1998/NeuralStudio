@@ -4,7 +4,7 @@ const LATE = 1.3 / 30; // seconds that the picture is behind the world: a little
 const NUMBERS = 12; // for each bone
 
 export class World {
-  // on: { start(step), hello(m), news(m), refused(text), stopped(text), cost(ms), timing(took) }
+  // on: { start(step), hello(m), news(m), moment(pose), refused(text), stopped(text), cost(ms), timing(took) }
   constructor(on) {
     Object.assign(this, { on, awake: false, poses: [], shown: null, waiting: [], turn: 0, holds: null });
     this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -33,7 +33,7 @@ export class World {
   say(m) {
     if (this.awake) this.worker.postMessage({ t: 'say', m });
     else if (['use', 'walk', 'play'].includes(m.do)) this.waiting = [...this.waiting.filter((w) => !['use', 'walk', 'play'].includes(w.do)), m];
-    else if (['live', 'day'].includes(m.do)) this.waiting = [...this.waiting.filter((w) => w.do !== m.do), m];
+    else if (['live', 'day', 'breathe'].includes(m.do)) this.waiting = [...this.waiting.filter((w) => w.do !== m.do), m];
   }
 
   rest(on) {
@@ -45,8 +45,9 @@ export class World {
     if (!this.meant) return;
     for (const n of m.news) {
       if (n.t === 'pose') {
-        this.poses.push({ time: n.time, holds: n.holds || null, numbers: new Float32Array(n.data) });
+        this.poses.push({ time: n.time, air: n.air, holds: n.holds || null, numbers: new Float32Array(n.data) });
         if (this.poses.length > 6) this.poses.shift();
+        this.on.moment(this.poses.at(-1));
       } else if (n.t === 'hello') {
         this.awake = true;
         this.on.hello(n);

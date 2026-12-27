@@ -1,6 +1,5 @@
 """Characters and their movements, from files or bytes, and what is worked out about them beforehand."""
 
-import json
 import pickle
 import tempfile
 from pathlib import Path
@@ -10,7 +9,6 @@ import nce
 import nce.engine
 import nce.rig
 import numpy as np
-from nce.gltf import Glb
 
 TALL, WIDE = (1.40, 2.10), (0.85, 1.30)  # metres; how thick the flesh is, 1 is as in the file
 
@@ -22,31 +20,7 @@ def load(file):
             p = Path(folder) / "character.glb"
             p.write_bytes(bytes(file))
             return load(p)
-    return once(nce.load(file), Glb(file).json)
-
-
-def once(c, d):
-    """Files share points between materials, and nce.load keeps a copy of all of them for each: that is three times the work for everybody.
-    Afterwards the points are in the order in which the page reads them (NeuralShaders, src/glb.js)"""
-    known, to, many, n = {}, [], 0, 0
-    for node in d["nodes"]:
-        if "mesh" not in node or "skin" not in node:
-            continue
-        for q in d["meshes"][node["mesh"]]["primitives"]:
-            if q.get("mode", 4) != 4 or "JOINTS_0" not in q["attributes"]:
-                continue
-            key, size = json.dumps(q["attributes"], sort_keys=True), d["accessors"][q["attributes"]["POSITION"]]["count"]
-            if key not in known:
-                known[key], many = many, many + size
-            to.append(np.arange(size) + known[key])
-            n += size
-    if n != len(c.file_points) or many == n:  # nothing is shared, or it was mended there
-        return c
-    to = np.concatenate(to)
-    first = np.unique(to, return_index=True)[1]
-    c.points, c.file_points, c.uv, c.bones, c.weights = (a[first] for a in (c.points, c.file_points, c.uv, c.bones, c.weights))
-    c.faces = to[c.faces]
-    return c
+    return nce.load(file)
 
 
 def standing(c, start):

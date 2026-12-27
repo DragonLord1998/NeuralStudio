@@ -105,6 +105,22 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   });
   await wait(1200);
   await look('start');
+
+  // ---- under the skin ----
+  check('soft parts come by themselves', await until(() => studio.person.soft?.skins.length > 1, null, 20000));
+  await wait(2500);
+  const hangs = await page.evaluate(async () => {
+    const { person } = studio,
+      reach = () => person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0),
+      seen = [];
+    for (let k = 0; k < 20; k++) (seen.push(reach()), await new Promise(requestAnimationFrame));
+    return { reach: 1000 * seen[0], quiver: 1000 * (Math.max(...seen) - Math.min(...seen)), ms: person.soft.ms };
+  });
+  check(
+    'they hang a little and are calm while standing',
+    hangs.reach > 5 && hangs.reach < 40 && hangs.quiver < 1,
+    `${hangs.reach.toFixed(0)} mm, ${hangs.quiver.toFixed(2)} mm up and down, ${hangs.ms.toFixed(1)} ms in the worker`,
+  );
   const figure = await page.evaluate(() => [studio.person.joint('head'), studio.person.joint('foot_l')].map(spot));
   check(
     'the whole figure is in the picture',
@@ -132,6 +148,18 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     );
     await wait(500);
     await look(`sheet-${name}`);
+    if (name !== 'body') continue;
+    check(
+      'the breath can be read',
+      await until(() => /^\d+ breaths a minute, \d\.\d litres each$/.test(document.getElementById('breaths').textContent)),
+    );
+    const reach = () => page.evaluate(() => 1000 * studio.person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0)),
+      before = await reach();
+    await page.getByLabel('Softness').fill('1');
+    await wait(1500);
+    const after = await reach();
+    check('softer parts hang lower', after > before + 3, `${before.toFixed(0)}, then ${after.toFixed(0)} mm`);
+    await page.getByLabel('Softness').fill('0.5');
   }
   await page.keyboard.press('Escape');
   check('Escape closes the sheet', await page.evaluate(() => document.getElementById('sheet').hidden));

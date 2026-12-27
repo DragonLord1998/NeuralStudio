@@ -7,6 +7,7 @@ The other repos of the series have to lie beside this one. Pyodide, NumPy and Mu
 with their known sums; what is fetched stays in build/fetched."""
 
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -26,6 +27,7 @@ from neuralstudio import parts  # noqa: E402
 
 parts.python_parts()
 import index as movements  # noqa: E402
+import soft  # noqa: E402
 
 BESIDE = parts.BESIDE
 # name: (address, sum as the package registry or Pyodide's own list gives it)
@@ -127,6 +129,8 @@ def python_files():
         for p in folder.glob("*.py"):
             if p.name not in ("demo.py", "parts.py", "__main__.py"):
                 files[f"{names}/{p.name}"] = p.read_bytes()
+    for name in ("__init__", "shape", "breathing"):  # of NeuralBody only how somebody breathes; the rest is worked out here or in the page
+        files[f"neuralbody/{name}.py"] = (BESIDE / f"NeuralBody/neuralbody/{name}.py").read_bytes()
     for p in (ROOT / "web/python").rglob("*.py"):
         files[str(p.relative_to(ROOT / "web/python").as_posix())] = p.read_bytes()
     return files
@@ -166,6 +170,7 @@ def people(to):
         shutil.copyfile(file, to / file.name)
         c = people.load(file)
         (to / f"{name}.body").write_bytes(people.prepared(c))
+        (to / f"{name}.soft.gz").write_bytes(gzip.compress(soft.file(c), 9, mtime=0))
         about = dict(bones=c.names, roles={k: int(v) for k, v in c.roles.items()}, stand={}, made=made)
         node("shape.mjs", BESIDE / "NeuralShaders/src", file, to / f"{name}.shape")
         for h in HOMES:
@@ -193,6 +198,7 @@ def build(site, moves, folder):
     shutil.rmtree(site, ignore_errors=True)
     shutil.copytree(ROOT / "web", site, ignore=shutil.ignore_patterns("python"))
     shutil.copytree(BESIDE / "NeuralShaders/src", site / "shaders")
+    shutil.copytree(BESIDE / "NeuralBody/js", site / "body", ignore=shutil.ignore_patterns("*.json"))
     shutil.copytree(BESIDE / "NeuralHome/src", site / "house")
     shutil.copytree(BESIDE / "NeuralHome/home", site / "rooms", ignore=shutil.ignore_patterns("*.md"))
     engine(site / "engine", folder)

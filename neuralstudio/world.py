@@ -18,6 +18,7 @@ import numpy as np
 from . import held, measure, people
 from .day import PAUSE, Day
 from .errand import Broken, Errand
+from .lungs import Lungs
 
 FAR = 50.0  # metres: nothing in a home is further away
 HARDEST = 900.0  # newtons
@@ -25,7 +26,6 @@ SLOWEST, FASTEST = 0.25, 3.0  # times the usual speed of a movement
 ALONE = 6.0  # seconds after the last touch until somebody who lives here goes on with the day
 SLEEPS = ("bed_sleep", "sleep_side", "sleep_restless")
 DROWSY = 4.0  # seconds until somebody who lies there and is left alone falls asleep
-BREATHS = 9.0  # a minute, asleep
 STANDS = 1.5  # seconds until it steps out of something it was pushed into
 REACH = 2.2  # metres: furniture further away cannot be bumped into
 SEES = 4.5  # metres: so close a visitor is looked at
@@ -59,6 +59,7 @@ class World:
         self.c = people.load(character) if isinstance(character, (bytes, bytearray, memoryview)) else character
         self.out, self.files, self.asked = [], {}, set()
         self.engine = people.engine(self.c, kept)
+        self.lungs = Lungs(self.engine, float(self.c.height))
         self.day, self.live, self.wait, self.evening = Day(seed), False, 0.0, False
         self.errand = self.after = None
         self.lift, self.lowering, self.within = 0.0, None, None  # the floor under its feet; the use of the bath that it stands in
@@ -133,6 +134,9 @@ class World:
         self.wait = 0.5
         if not self.live and self.errand and self.errand.long is not None:
             self.do_stop(m)
+
+    def do_breathe(self, m):
+        self.lungs.much = number(m, "much", 0, 2)
 
     def do_day(self, m):
         self.evening = bool(m.get("evening"))
@@ -376,11 +380,8 @@ class World:
         self.lies = self.lies + self.dt if in_bed else 0.0
         asleep = min(self.lies, self.alone) > DROWSY
         if asleep != self.asleep:
-            self.asleep = asleep
+            self.asleep = self.lungs.asleep = asleep
             self.tell(t="asleep", on=asleep)
-        if asleep:  # the engine breathes as somebody does who is awake: it is held back to the pace of sleep
-            soul = self.engine.soul
-            soul.phase -= self.dt * max(0.0, soul.air.x[0] - BREATHS) / 60 * soul.uneven[0]
 
     def while_using(self, u):
         """what a thing does to whoever uses it"""
@@ -410,13 +411,15 @@ class World:
         if e.events or now != self.told:
             self.told = now
             self.tell(t="state", **now, events=[n for n, _ in e.events])
+        if self.moments % 30 == 0:
+            self.tell(t="breath", rate=round(self.lungs.x[0], 1), litres=round(self.lungs.x[1] * self.lungs.quiet[1] * 1000, 2))
         self.pose()
 
     def pose(self):
         """how the bones lie now: bones x 12 numbers that carry the points of the file into the room, and 12 more for what it holds"""
         e, holds = self.engine, self.errand.holds if self.errand else None
         M = np.array(e.matrices, np.float32)
-        head = dict(t="pose", time=round(self.time, 4))
+        head = dict(t="pose", time=round(self.time, 4), air=round(self.lungs.air, 4))
         if holds:
             H = held.matrix(self.c, e.turns, e.places, holds, self.flat.things.get(holds))
             M = np.concatenate((M, H[None].astype(np.float32)))

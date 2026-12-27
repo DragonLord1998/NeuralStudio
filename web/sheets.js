@@ -89,15 +89,27 @@ export const SHEETS = {
   },
 
   body(studio) {
-    const { set } = studio,
-      per = (k) => (v) => studio.feel({ [k]: v });
+    const { set, person } = studio,
+      per = (k) => (v) => studio.feel({ [k]: v }),
+      breaths = el('p', { id: 'breaths', className: 'note' });
+    breaths.put = ({ rate, litres }) => (breaths.textContent = `${Math.round(rate)} breaths a minute, ${litres.toFixed(1)} litres each`);
+    if (studio.breaths) breaths.put(studio.breaths);
     return [
       'Body',
+      person?.soft
+        ? slider(
+            'Softness',
+            { value: set.soft, text: (v) => (v < 0.2 ? 'Firm' : v < 0.4 ? 'Rather firm' : v <= 0.6 ? 'Medium' : v <= 0.8 ? 'Soft' : 'Very soft') },
+            (v) => studio.flesh(v),
+          )
+        : person && note('Soft parts are worked out beforehand, and only for Alex and Sam.'),
+      slider('Breath', { max: 2, step: 0.02, value: set.breath }, (v) => studio.breathe(v)),
+      breaths,
       slider('Redness', { value: set.blood }, per('blood')),
       slider('Sweat', { value: set.sweat }, per('sweat')),
       slider('Wet', { value: set.wet }, per('wet')),
       slider('Cold', { value: set.cold }, per('cold')),
-      note('Muscles, breath and heartbeat are not in the studio yet. They come from NeuralBody, the next part to be built in.'),
+      note('Muscles and heartbeat are not in the studio yet. They come from NeuralBody, the next part to be built in.'),
     ];
   },
 

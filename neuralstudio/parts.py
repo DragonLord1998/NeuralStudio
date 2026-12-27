@@ -6,8 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BESIDE = ROOT.parent  # the folder that holds this repo
-MODULES = dict(nce="NeuralCharacterEngine", neuralmotion="NeuralMotion", neuralhome="NeuralHome/python")
-REPOS = ("NeuralCharacterEngine", "NeuralMotion", "NeuralHome", "NeuralShaders")
+MODULES = dict(nce="NeuralCharacterEngine", neuralbody="NeuralBody", neuralmotion="NeuralMotion", neuralhome="NeuralHome/python")
+REPOS = ("NeuralCharacterEngine", "NeuralBody", "NeuralMotion", "NeuralHome", "NeuralShaders")
 
 
 def missing():

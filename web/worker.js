@@ -1,28 +1,11 @@
 // The world beside the page: Python (Pyodide) with the engine, and MuJoCo. It runs in a worker of its own, so the picture never waits for it.
 // In come { t: 'start', name, file, home }, { t: 'say', m }, { t: 'still' } (that world is over) and { t: 'rest', on }. Out go the news of neuralstudio/world.py, and how far the start has come.
+import { file, need, unpacked } from './files.js';
 import { bridge } from './physics.js';
 
 const RATE = 1000 / 30, // milliseconds between two moments
   LONGEST = 0.05; // seconds; if the device cannot keep up, the world goes slower instead of jumping
 const here = new URL('.', import.meta.url);
-
-const file = async (path, priority = 'auto') => {
-  const r = await fetch(new URL(path, here), { priority });
-  return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
-};
-const need = async (path, priority) => {
-  const data = await file(path, priority);
-  if (!data) throw Error(`${path} could not be loaded`);
-  return data;
-};
-
-// a file that is packed; a server that knows better may have unpacked it for the way
-async function unpacked(path, priority) {
-  const data = new Blob([await need(path, priority)]),
-    [a, b] = new Uint8Array(await data.slice(0, 2).arrayBuffer());
-  if (a !== 0x1f || b !== 0x8b) return new Uint8Array(await data.arrayBuffer());
-  return new Uint8Array(await new Response(data.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-}
 
 let python = null, // functions of neuralstudio/inside.py
   resting = false,
