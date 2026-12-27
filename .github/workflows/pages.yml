@@ -39,7 +39,10 @@ jobs:
         with:
           path: NeuralStudio/build/moves
           key: moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/examples/*.glb') }}-${{ github.run_id }}
-          restore-keys: moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/examples/*.glb') }}-
+          # the second line: what was made with NeuralMotion before 71e2ac9, which changed only its list and texts and no movement. It can go later
+          restore-keys: |
+            moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/examples/*.glb') }}-
+            moves-129edbf5237739a8a3cb1c6f10fc7ff4c34ee30d0ec18eec1805c9f6018d2783-
       - name: Movements to measure
         working-directory: NeuralStudio
         continue-on-error: true
