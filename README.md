@@ -64,7 +64,6 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 
 ```
 python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense
-node tests/lids.mjs                     # eyes that close
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser
 node tests/parts.js                     # nothing of the other parts is in the site, and what the page says when one of them is gone

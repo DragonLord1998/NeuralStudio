@@ -35,7 +35,7 @@ const plan = await fetch(at('NeuralHome', 'home/flat.json'));
 - `sw.js` keeps what was loaded for a visit without a connection. With one it asks for each file again, by its tag, so nobody gets an old part.
 - The Python of the engine, of NeuralHome and of NeuralBody is fetched as text when the page starts and put beside the studio's own; compiling it took about 2 s on a busy laptop with two cores. It has to lie there as `.py`: the engine compares its own files with the sum in `examples/<name>.prepared.json`, and works everything out anew when they differ. The start takes some seconds longer then.
 - `<name>.prepared.json` of the engine also holds the names of the bones, their roles and the first pose. The page shows somebody with it before the world has begun, turned to where the plan of the home says (`standing` in `web/world.js`).
-- What the build still makes, until the parts have it: Python with a kept memory (`engine/`), what is worked out about the characters (`people/`), and the movements made to measure (`moves/`).
+- What the build still makes, until the parts have it: Python with a kept memory (`engine/`) and the movements made to measure (`moves/`).
 
 ## The world
 
@@ -99,7 +99,7 @@ Plain ES modules, no bundler. The studio owns the one `GPUDevice`, canvas and ca
 
 ```js
 home.person({ hips: [x, y, z], head: [...], ... }); // cushions give way, a blanket lies on somebody
-home.prepare(encoder, { dt, view, casters: [(pass, { matrix }) => character.cast(pass, Float32Array.from(matrix))], light });
+home.prepare(encoder, { dt, view, casters: [character.cast], light });
 character.prepare(encoder, { time, dt, view, eye, width, height, light });
 // in one pass, in this order:
 home.drawSolid(pass);
@@ -107,16 +107,16 @@ character.draw(pass); // with its hair
 home.drawClear(pass); // glass and water
 ```
 
-- The two do not agree about `casters`. NeuralHome calls `(pass, { matrix, format, size })` with an ordinary array, NeuralShaders calls `(pass, matrix)` and wants a `Float32Array`. The studio translates.
+- `character.cast` goes into the `casters` of the home as it is.
 - `light = { to, colour, around }` comes from `home.lightAt(place)`; `to` is a direction towards the light, not a place.
 - `home.phase(thing, what, 'in' | 'loop' | 'out' | 'once')` moves what belongs to a use: the blanket opens and covers, a cushion comes under the head. The page calls it when the world says so.
 - `Eye` of NeuralHome is the camera: `eye.watch(thing, what, phase)` with the same words, `eye.step(dt, low)` in every picture; `low` while the engine says that somebody falls, lies on the floor or gets up.
 - What hair can lie on comes from `home.surfaces` and goes to `character.values({ boxes, floor })`, again whenever the home says `surfaces`.
 - The cushions of the large bed belong to its mesh and cannot be moved, so whoever sleeps there lies 12 cm further down (`Errand.fitting`).
-- The characters have no eyelids that could be moved, neither bones nor other shapes. `web/lids.js` finds the opening of each eye from the shape of the face, adds three bones for each eye and hangs the lids and lashes on them, before `createCharacter` sees the mesh. They turn round the eyeball until the rims meet, when somebody blinks and for as long as they sleep: the world says `asleep` after four seconds in bed without a touch, and breathes nine times a minute then. (`character.offset` would do it too, but it works out all normals anew, 20 ms each time, and they are rougher than those of the file.)
+- `character.eyes({ closed: 1 })` closes the eyes and `blink: true` lets them blink. The studio closes them for as long as somebody sleeps: the world says `asleep` after four seconds in bed without a touch, and breathes nine times a minute then.
 - Being held counts more than an errand on its way: wherever one takes hold of somebody who walks, they come along by the nearer hand (`World.do_take`), and a press close beside them is enough (`Touch.meets`).
 - `home.carry(name, matrix)` shows what is held. `neuralstudio/held.py` works out the matrix from the hands.
-- `readCharacter` counts the bones as the skin of the file lists them, the engine by their place in the file. `person.js` finds them by name.
+- `readCharacter` counts the bones as the skin of the file lists them, the engine by their place in the file. `character.order(names)` settles it once; `pose`, `places` and `pick` then count as the engine does.
 
 ## NeuralBody, under the skin
 
@@ -138,9 +138,6 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 | Rules and ready movements with the same name `library` | `tools/movements.py`, `tools/index.py` | NeuralMotion |
 | Ready movements that begin beside the seat, or lie with the head to the wrong side | `Errand.fitting` | NeuralMotion |
 | The arc of a door, and where to stand out of it | `measure.swings`, `measure.out_of_the_arc` | NeuralHome |
-| Eyelids | `web/lids.js` | NeuralShaders |
-| `casters` that take an ordinary array, and bones by their name | `web/scene.js`, `web/person.js` | NeuralShaders |
-| What is worked out about a character beforehand: how round and thick the skin is | `tools/shape.mjs` | NeuralShaders |
 | Movements made to measure, and the list of all movements | `tools/movements.py`, `tools/index.py`, `neuralstudio/measure.py` | NeuralMotion |
 
 What stays here, because it needs two parts at once: the way round things (NeuralHome) that the engine walks along, doors that are opened on that way, movements made to measure for a seat, what a hand holds and where, the camera, the direction of a push by the free floor, blending skins between two moments in step with the bones, and starting Python from a kept memory.

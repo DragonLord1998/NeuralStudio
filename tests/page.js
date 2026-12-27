@@ -147,7 +147,7 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 
   check(
     'what was worked out beforehand is used',
-    ['NeuralStudio/people/alex.shape', 'NeuralBody/flesh/alex.flesh', 'NeuralCharacterEngine/examples/alex.prepared.json'].every((f) =>
+    ['NeuralShaders/shapes/alex.shape', 'NeuralBody/flesh/alex.flesh', 'NeuralCharacterEngine/examples/alex.prepared.json'].every((f) =>
       sent.files.includes(f),
     ),
   );

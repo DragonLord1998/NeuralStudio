@@ -114,10 +114,9 @@ export class Scene {
     this.fit.mode = this.moves(dt, v) ? 'moving' : 'still';
     this.size();
     const encoder = device.createCommandEncoder(),
-      time = performance.now() / 1000,
-      cast = there && ((pass, { matrix }) => person.drawing.cast(pass, Float32Array.from(matrix)));
+      time = performance.now() / 1000;
     const light = there && this.lightAt([there[0], Math.max(0.5, there[1] + 0.2), there[2]], dt);
-    home.prepare(encoder, { dt, view: v.matrix, casters: cast ? [cast] : [], light });
+    home.prepare(encoder, { dt, view: v.matrix, casters: there ? [person.drawing.cast] : [], light });
     if (there)
       person.drawing.prepare(encoder, {
         time,

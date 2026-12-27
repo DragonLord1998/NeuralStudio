@@ -44,7 +44,6 @@ FETCHED = {
         "sha256-opLB9dfYoiCM1elPxGdgTBMcq80vwU/tbu/eEh5/q98=",
     ),
 }
-PEOPLE = ("alex", "sam")
 HOMES = ("flat", "cabin")
 # of numpy and of Python's library only what the world could need; tools/freeze.mjs tries whether it lives without the rest
 SPARE = (
@@ -144,14 +143,6 @@ def engine(to, folder):
     (to / "world.zip").write_bytes(packed(python_files()))
 
 
-def people(to):
-    """how round and thick the skin of the characters is: that takes some seconds in a page"""
-    to.mkdir()
-    for name in PEOPLE:
-        file = BESIDE / f"NeuralCharacterEngine/examples/{name}.glb"
-        node("shape.mjs", BESIDE / "NeuralShaders/src", file, to / f"{name}.shape")
-
-
 def licences(to):
     """of the studio and of what was fetched; the other parts bring their own"""
     shutil.copytree(ROOT / "docs/licences", to)
@@ -171,7 +162,6 @@ def build(site, moves, folder):
     for name in ("index.html", "style.css", "icon.svg", "sw.js"):
         shutil.copyfile(ROOT / name, site / name)
     engine(site / "engine", folder)
-    people(site / "people")
     if moves:
         shutil.copytree(moves, site / "moves")
     index = movements.write(site / "moves")

@@ -10,7 +10,6 @@ import { World, standing } from './world.js';
 
 const $ = (id) => document.getElementById(id),
   NAMES = { alex: 'Alex', sam: 'Sam' },
-  MADE = { sam: 'MakeHuman' }, // with whose body data
   PUBLIC = /^[a-z]+$/,
   FLOOR = ['falling', 'lying', 'getting up'], // somebody is on the floor, or soon
   BODY = { falling: 'Falling', lying: 'Lying on the floor', 'getting up': 'Getting up', led: 'Coming along' };
@@ -176,11 +175,8 @@ class Studio {
     import('./person.js').catch(() => {}); // it is needed soon; `show` tells if it is not there
     const [data, about, shape] = await Promise.all([
       need(at('NeuralCharacterEngine', `examples/${who}.glb`)),
-      need(at('NeuralCharacterEngine', `examples/${who}.prepared.json`)).then((text) => ({
-        ...JSON.parse(new TextDecoder().decode(text)),
-        made: MADE[who],
-      })),
-      file(`people/${who}.shape`), // without it the page works it out, for some seconds
+      need(at('NeuralCharacterEngine', `examples/${who}.prepared.json`)).then((text) => JSON.parse(new TextDecoder().decode(text))),
+      file(at('NeuralShaders', `shapes/${who}.shape`)), // without it the page works it out, for some seconds
     ]);
     return { file: data.buffer, about, shape: shape?.buffer };
   }
@@ -194,8 +190,7 @@ class Studio {
     this.here = turn;
     this.scene.furnish();
     const { set } = this;
-    person.drawing.look({ iris: set.iris, ...(set.tone === null ? {} : { tone: set.tone }) });
-    if (set.hair) this.dye(set.hair);
+    person.drawing.look({ iris: set.iris, tone: set.tone, hair: set.hair });
     this.feel({});
     if (set.who !== 'own') this.soften(person, set.who);
   }
@@ -283,7 +278,7 @@ class Studio {
     const { world, person, home, scene } = this,
       now = world.pose(dt) || this.stand;
     if (now && person) {
-      person.pose(now, dt, this.asleep, world.shown || 0);
+      person.pose(now, this.asleep, world.shown || 0);
       const n = 12 * person.count,
         holds = world.awake ? world.holds : null;
       if (this.held && this.held !== holds) home.carry(this.held, null);
@@ -417,13 +412,6 @@ class Studio {
   look(more) {
     Object.assign(this.set, more);
     this.person?.drawing.look(more);
-    this.keep();
-  }
-
-  dye(colour) {
-    this.set.hair = colour;
-    const hair = this.person?.drawing.hair;
-    if (hair) hair.look({ colour: colour || this.person.mesh.hair.colour || null });
     this.keep();
   }
 
