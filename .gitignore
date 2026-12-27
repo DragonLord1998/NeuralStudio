@@ -7,3 +7,5 @@ node_modules/
 private/
 *.key
 .env
+site/
+build/

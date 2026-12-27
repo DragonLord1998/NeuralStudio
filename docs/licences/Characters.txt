@@ -1,0 +1,7 @@
+Alex (people/alex.glb) is by DragonLord1998, under the Creative Commons Attribution 4.0 International licence:
+https://creativecommons.org/licenses/by/4.0/
+The head is a changed version of the head of GNM by Google, under the Apache License 2.0: https://github.com/google/GNM
+The skin picture was made with the help of an image generator.
+
+Sam (people/sam.glb) was made with MakeHuman and its data, released under CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
