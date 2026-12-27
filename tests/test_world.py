@@ -28,9 +28,8 @@ from neuralstudio.world import World  # noqa: E402
 
 EXAMPLES = parts.BESIDE / "NeuralCharacterEngine/examples"
 HOMES = parts.BESIDE / "NeuralHome/home"
-folder = tempfile.TemporaryDirectory()
-MOVES = Path(folder.name) / "moves"
-INDEX = movements.write(MOVES)
+with tempfile.TemporaryDirectory() as folder:
+    INDEX = movements.write(Path(folder))
 kept = lru_cache(lambda who: (EXAMPLES / f"{who}.glb").read_bytes())
 body = lru_cache(lambda who: people.prepared(people.load(kept(who))))
 
@@ -60,7 +59,7 @@ class Page:
             self.time += 1 / 30
             for head, data in self.w.news():
                 if head["t"] == "want" and self.brings:
-                    p = MOVES.parent / head["file"]
+                    p = parts.ROOT / head["file"]
                     self.w.give(head["file"], p.read_bytes() if p.is_file() else None)
                 elif head["t"] == "pose":
                     self.bones = np.frombuffer(data, "<f4").reshape(-1, 3, 4)

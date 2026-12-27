@@ -1,22 +1,20 @@
 // What a visitor sees, without a browser: the eye finds a free place for everything that is done at home, a blanket opens, covers and opens again,
 // a loose cushion comes to lie under the head, and eyes close.
 //
-//     node tests/view.mjs [site]
-import { readFileSync } from 'node:fs';
+//     node tests/view.mjs
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { beside, bytes, json } from './near.mjs';
+import { Blanket } from '../../NeuralHome/src/blanket.js';
+import { personOf } from '../../NeuralHome/src/person.js';
+import { readCharacter } from '../../NeuralShaders/src/glb.js';
 
-const here = path.dirname(fileURLToPath(import.meta.url)),
-  site = path.resolve(process.argv[2] || path.join(here, '..', 'site')),
-  load = (f) => import(pathToFileURL(path.join(site, f)).href),
-  { Camera, standing, using } = await load('camera.js'),
-  { Person } = await load('person.js'),
-  { Blanket } = await load('house/blanket.js'),
-  { dress } = await load('bed.js'),
-  { Cushions, surfaces } = await load('cushion.js'),
-  { personOf } = await load('house/person.js'),
-  homes = Object.fromEntries(['flat', 'cabin'].map((h) => [h, JSON.parse(readFileSync(path.join(site, `rooms/${h}.json`)))]));
+const { Camera, standing, using } = await import('../web/camera.js'),
+  { Person } = await import('../web/person.js'),
+  { dress } = await import('../web/bed.js'),
+  { Cushions, surfaces } = await import('../web/cushion.js'),
+  { Lids, Blink } = await import('../web/lids.js'),
+  homes = Object.fromEntries(['flat', 'cabin'].map((h) => [h, json(path.join(beside, `NeuralHome/home/${h}.json`))]));
 let bad = 0;
 const check = (name, ok, more = '') => {
   if (!ok) bad++;
@@ -64,7 +62,7 @@ for (const [home, aspect, name] of [
 // ---- somebody who is thrown over ----
 // tests/falls.py wrote down where the body is in twenty falls. The eye plays along from any side, as a visitor may stand anywhere
 {
-  const { every, roles, falls } = JSON.parse(gunzipSync(readFileSync(path.join(here, 'falls.json.gz')))),
+  const { every, roles, falls } = JSON.parse(gunzipSync(bytes(path.join(import.meta.dirname, 'falls.json.gz')))),
     DOWN = ['falling', 'lying', 'getting up'];
   for (const [aspect, name] of [
     [1180 / 820, 'wide'],
@@ -288,11 +286,8 @@ check(
 );
 
 // ---- the eyes ----
-const { readCharacter } = await load('shaders/glb.js'),
-  { Lids, Blink } = await load('lids.js');
 for (const who of ['alex', 'sam']) {
-  const file = readFileSync(path.join(site, `people/${who}.glb`)),
-    mesh = readCharacter(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)),
+  const mesh = readCharacter(bytes(path.join(beside, `NeuralCharacterEngine/examples/${who}.glb`))),
     lids = new Lids(mesh),
     still = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
     moved = (closed) => {

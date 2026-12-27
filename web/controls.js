@@ -85,3 +85,14 @@ export function toggle(label, value, on, hint) {
   row.put = (v) => (input.checked = v);
   return row;
 }
+
+// instead of the studio: a title, a text, and a button to try again
+export function sorry(title, text, again = false) {
+  const box = document.querySelector('main#sorry');
+  box.querySelector('h1').textContent = title;
+  box.querySelector('p').textContent = text;
+  box.querySelector('button').hidden = !again;
+  box.querySelector('button').onclick = () => location.reload();
+  box.hidden = false;
+  for (const id of ['bar', 'line', 'sheet', 'choices']) document.getElementById(id).hidden = true;
+}

@@ -1,6 +1,6 @@
 # How the parts fit together
 
-NeuralStudio puts the repos of the Neural series into one page. Everything runs in the browser: a worker holds the world, the page draws it. This page says what each part gives, what the studio does with it, and where two parts disagree and the studio stands between them. At the end is a list of all that is still done here and belongs to a part.
+NeuralStudio calls the repos of the Neural series from one page. Everything runs in the browser: a worker holds the world, the page draws it. This page says what each part gives, what the studio does with it, and where two parts disagree and the studio stands between them. At the end is a list of all that is still done here and belongs to a part.
 
 **The rule of the series: the studio only brings everything together.** What belongs to a part is made and mended in the repo of that part, with a test there: movement and balance in NeuralCharacterEngine, flesh and breath in NeuralBody, skin, hair and light in NeuralShaders, the movements in NeuralMotion, clothes in NeuralCloth, rooms and things in NeuralHome. Here are only the page, the camera, the panels, and what connects the parts. Where the studio has to work around something, the code says which repo has to mend it, and the workaround goes as soon as that is done.
 
@@ -19,6 +19,21 @@ Metres, seconds, radians, y up, the common pose and the roles of [formats.md](ht
                                            second worker
                                            soft_worker.js, under.js   soft parts and breath under the skin
 ```
+
+## Where the parts come from
+
+Nothing of another repo is in this one or in the built site. Each part has an address beside the studio's, online as well as on a computer where the folders lie side by side, and a `browser.json` that says what it offers. `web/parts.js` is the only place that knows about it:
+
+```js
+import { at, load } from './parts.js';
+const { createHome } = await load('NeuralHome', 'home'); // a module, by its name in browser.json
+const plan = await fetch(at('NeuralHome', 'home/flat.json'));
+```
+
+- `browser.json` is asked for anew with every visit, and its `interface` is compared with the number the studio knows. If they differ, or a part is gone, the page says which one. Without NeuralShaders or NeuralCharacterEngine the flat can still be looked at, without NeuralBody there are no soft parts, without NeuralMotion no movements.
+- A worker must not wait for a part at its top level: what is said to it meanwhile is lost. It loads parts inside a function (`web/soft_worker.js`).
+- `sw.js` keeps what was loaded for a visit without a connection. With one it asks for each file again, by its tag, so nobody gets an old part.
+- What the build still makes, until the parts have it: Python with a kept memory, which also holds `nce`, `neuralhome` and `neuralbody.breathing` (`engine/`), what is worked out about the characters (`people/`), and the movements made to measure (`moves/`).
 
 ## The world
 
@@ -54,7 +69,7 @@ News are pairs of a dict with `t` and bytes or `None`:
 - `Flat.way` takes every door as open, so somebody has to open it: the errand does, 1.5 m ahead. One that swings towards whoever comes opens sooner, and whoever stands in its arc steps back first (`measure.swings`, `Errand.make_room`). The front door is used from inside its arc: with the hand on it, it only moves a little, and the rest of the way when nobody is in between.
 - While sitting down on a chair that is then drawn to the table the studio moves `engine.spot` together with the chair. The engine has no function for that.
 - MuJoCo's Python package does not run in Pyodide. `web/python/mujoco.py` and `web/physics.js` offer the functions that the engine uses and pass them on to `@mujoco/mujoco`. The two WebAssembly modules have separate memories, so arrays are copied before and after each call.
-- `web/python/scipy` holds the five functions of SciPy that the engine needs, and two names that NeuralBody asks for when it is loaded; the package itself is a download of 14 MB. `web/python/quick.py` replaces a few slow functions. `tests/engine.mjs` compares all three with the originals.
+- `web/python/scipy` holds the five functions of SciPy that the engine needs, and two names that NeuralBody asks for when it is loaded; the package itself is a download of 14 MB. `web/python/quick.py` replaces the slowest function, how the joints have to pull. `tests/engine.mjs` compares all three with the originals.
 
 ### Pushes, and the way up again
 
@@ -122,7 +137,7 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 
 | What the studio does | Where | Whose it is |
 |---|---|---|
-| MuJoCo for Python in the browser, the five functions of SciPy, and the slow functions of the engine done quicker | `web/physics.js`, `web/sums.js`, `web/limbs.js`, `web/python/` | NeuralCharacterEngine |
+| MuJoCo for Python in the browser, the five functions of SciPy, and the slow functions of the engine done quicker | `web/physics.js`, `web/sums.js`, `web/python/` | NeuralCharacterEngine |
 | New boxes for somebody who flies through a room, and nobody hangs over things | `World.slide` | NeuralCharacterEngine |
 | An end to stepping against furniture | `World.stumble` | NeuralCharacterEngine |
 | Keeping what the engine finds out about a body, so that it starts sooner | `people.prepared`, `people.engine` | NeuralCharacterEngine |
@@ -138,6 +153,8 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 | Leaves and curtains that hide a view | `THICK` in `web/camera.js` | NeuralHome |
 | Eyelids | `web/lids.js` | NeuralShaders |
 | `casters` that take an ordinary array, and bones by their name | `web/scene.js`, `web/person.js` | NeuralShaders |
+| What is worked out about a character beforehand: how round and thick the skin is, the file for the soft parts | `tools/shape.mjs`, `tools/soft.py` | NeuralShaders, NeuralBody |
+| Movements made to measure, and the list of all movements | `tools/movements.py`, `tools/index.py`, `neuralstudio/measure.py` | NeuralMotion |
 | Flesh made softer or firmer, and a limit for jolts | `firm` and `Flesh` in `web/under.js` | NeuralBody |
 | A limit for the depth of a breath, and breathing in sleep | `web/under.js`, `neuralstudio/lungs.py` | NeuralBody |
 

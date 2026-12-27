@@ -1,7 +1,9 @@
 // Fingers, mouse and keys on the picture. One finger on the figure: a tap touches, a drag pulls it or leads it by the hand, a swipe pushes.
 // One finger anywhere else turns the view, a tap there uses a thing or sends the figure to a place. Two fingers or the wheel come closer.
 import { Camera } from './camera.js';
-import { dot } from './house/math.js';
+import { load } from './parts.js';
+
+const { dot } = await load('NeuralHome', 'math');
 
 const STILL = 8, // pixels: less is a tap
   QUICK = 170, // milliseconds until a move takes hold of the figure

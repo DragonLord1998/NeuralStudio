@@ -2,16 +2,13 @@
 // built, without a browser:
 //
 //   node tests/soft.mjs [folder of the site]
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { beside, bytes, json, studio } from './near.mjs';
 
-const site = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '../site')),
-  load = (file) => import(pathToFileURL(path.join(site, file)).href),
-  whole = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length),
-  { readCharacter } = await load('shaders/glb.js'),
-  { Under } = await load('under.js');
+const site = path.resolve(process.argv[2] || path.join(studio, 'site')),
+  { readCharacter } = await import('../../NeuralShaders/src/glb.js'),
+  { Under } = await import('../web/under.js');
 let wrong = 0;
 const check = (what, ok, more = '') => {
   console.log(ok ? 'ok ' : 'NOT', what + (more && `: ${more}`));
@@ -22,9 +19,9 @@ const mm = (v) => `${(1000 * v).toFixed(1)} mm`,
   most = (a, b, at) => at.reduce((m, i) => Math.max(m, far(a, i, b)), 0);
 
 for (const who of ['alex', 'sam']) {
-  const file = whole(gunzipSync(readFileSync(path.join(site, `people/${who}.soft.gz`)))),
-    mesh = readCharacter(whole(readFileSync(path.join(site, `people/${who}.glb`)))),
-    about = JSON.parse(readFileSync(path.join(site, `people/${who}.json`))),
+  const file = Uint8Array.from(gunzipSync(bytes(path.join(site, `people/${who}.soft.gz`)))).buffer,
+    mesh = readCharacter(bytes(path.join(beside, `NeuralCharacterEngine/examples/${who}.glb`))),
+    about = json(path.join(site, `people/${who}.json`)),
     stand = Float32Array.from(about.stand.flat),
     raised = (y, bones = null) => stand.map((v, k) => (k % 12 === 7 && (!bones || bones.includes(Math.floor(k / 12))) ? v + y : v));
   // somebody stands, is shaken up and down like someone who hops, and stands again

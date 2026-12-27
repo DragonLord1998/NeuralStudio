@@ -1,5 +1,7 @@
 // The eye of the visitor. It goes round whoever is at home and stays inside the rooms; from far away the home is seen from above, like a model.
-import { add, clamp, cross, dot, norm, perspective } from './house/math.js';
+import { load } from './parts.js';
+
+const { add, clamp, cross, dot, norm, perspective } = await load('NeuralHome', 'math');
 
 const HIGH = 0.38, // tangent of half the angle that the picture is high
   FIGURE = 1.75, // metres: somebody of this height is seen whole at the start

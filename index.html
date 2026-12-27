@@ -10,7 +10,8 @@
     />
     <meta name="theme-color" content="#f3f4f5" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
-    <link rel="modulepreload" href="studio.js" />
+    <link rel="modulepreload" href="web/studio.js" />
+    <link rel="modulepreload" href="web/parts.js" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -21,9 +22,9 @@
       aria-label="The flat. Arrow keys turn the view, plus and minus come closer. Everything that can be done is also listed under Home."
     ></canvas>
 
-    <div id="line" hidden>
+    <div id="line" class="busy">
       <span id="line-dot" aria-hidden="true"></span>
-      <p id="line-text" role="status"></p>
+      <p id="line-text" role="status">Opening the flat</p>
       <button id="line-stop" type="button" hidden>Stop</button>
     </div>
 
@@ -84,6 +85,6 @@
         <p>Please allow it for this page and load it again.</p>
       </main></noscript
     >
-    <script type="module" src="studio.js"></script>
+    <script type="module" src="web/start.js"></script>
   </body>
 </html>

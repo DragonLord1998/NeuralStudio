@@ -18,6 +18,7 @@ const site = path.resolve(process.argv[2]),
   engine = path.join(site, 'engine'),
   python = path.join(engine, 'pyodide'),
   bytes = (...p) => new Uint8Array(readFileSync(path.join(...p))),
+  beside = path.resolve(import.meta.dirname, '../..'), // the other parts
   { loadPyodide } = await import(pathToFileURL(path.join(python, 'pyodide.mjs')).href),
   indexURL = python + path.sep;
 const own = [homedir(), site, process.cwd(), process.argv[1]];
@@ -49,7 +50,7 @@ def live():
                 if h["t"] == "state":
                     seen.add(h["state"])
             if until and until(): return
-    inside.begin("alex", Bytes(bytes(FILE("people/alex.glb").to_py())), TEXT("rooms/flat.json"), TEXT("moves/index.json"), Bytes(bytes(FILE("people/alex.body").to_py())))
+    inside.begin("alex", Bytes(bytes(FILE("../NeuralCharacterEngine/examples/alex.glb").to_py())), TEXT("../NeuralHome/home/flat.json"), TEXT("moves/index.json"), Bytes(bytes(FILE("people/alex.body").to_py())))
     go(5)
     inside.say(json.dumps(dict(do="play", name="wave", loop=False)))
     go(40)
@@ -68,8 +69,9 @@ const live = (p) => {
     'BRIDGE',
     bridge(mujoco, () => p._module.HEAPU8.buffer),
   );
-  p.globals.set('FILE', (f) => bytes(site, f));
-  p.globals.set('TEXT', (f) => readFileSync(path.join(site, f), 'utf8'));
+  const at = (f) => (f.startsWith('../') ? path.join(beside, f.slice(3)) : path.join(site, f));
+  p.globals.set('FILE', (f) => bytes(at(f)));
+  p.globals.set('TEXT', (f) => readFileSync(at(f), 'utf8'));
   p.runPython(LIVE);
 };
 

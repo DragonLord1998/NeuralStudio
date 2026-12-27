@@ -12,7 +12,7 @@ import { gunzipSync } from 'node:zlib';
 
 const here = path.dirname(fileURLToPath(import.meta.url)),
   site = path.resolve(process.argv[2] || path.join(here, '..', 'site')),
-  character = path.join(site, 'people/sam.glb'),
+  character = path.join(here, '../../NeuralCharacterEngine/examples/sam.glb'),
   trial = path.join(here, 'trial.py');
 let bad = 0;
 {

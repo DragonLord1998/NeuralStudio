@@ -1,5 +1,5 @@
-// Files of the page, for its workers.
-const here = new URL('.', import.meta.url);
+// Files of the studio, by their path in it, or of another part, by the whole address (parts.js).
+const here = new URL('../', import.meta.url);
 
 // the bytes, or null if there is no such file
 export const file = async (path, priority = 'auto') => {
@@ -8,7 +8,7 @@ export const file = async (path, priority = 'auto') => {
 };
 export const need = async (path, priority) => {
   const data = await file(path, priority);
-  if (!data) throw Error(`${path} could not be loaded`);
+  if (!data) throw Error(`${new URL(path, here).href.replace(new URL('../', here).href, '')} could not be loaded`); // with the name of the part in front
   return data;
 };
 

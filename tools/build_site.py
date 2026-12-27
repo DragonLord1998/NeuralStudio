@@ -1,4 +1,5 @@
-"""Puts the whole studio together as a folder of plain files that any web server can serve, under any address.
+"""Puts the page together with what still has to be made for it: Python and the physics, the movements made to measure, and what is worked out about
+the characters. All else is loaded from the other parts while the page runs (web/parts.js), and no file of theirs may lie in the site.
 
     python tools/build_site.py                      everything, into site/
     python tools/build_site.py --moves build/moves  with the movements that tools/movements.py has made
@@ -159,7 +160,7 @@ def engine(to, folder):
 
 
 def people(to):
-    """the characters, and how each of them stands at the start: they are on the page before the world has begun"""
+    """what is worked out about the characters beforehand, and how each of them stands at the start: they are on the page before the world has begun"""
     from neuralhome import Flat
 
     from neuralstudio import people
@@ -167,7 +168,6 @@ def people(to):
     to.mkdir()
     for name, made in PEOPLE.items():
         file = BESIDE / f"NeuralCharacterEngine/examples/{name}.glb"
-        shutil.copyfile(file, to / file.name)
         c = people.load(file)
         (to / f"{name}.body").write_bytes(people.prepared(c))
         (to / f"{name}.soft.gz").write_bytes(gzip.compress(soft.file(c), 9, mtime=0))
@@ -179,12 +179,9 @@ def people(to):
 
 
 def licences(to):
-    to.mkdir()
-    for repo in ("NeuralStudio", *parts.REPOS):
-        shutil.copyfile((ROOT if repo == "NeuralStudio" else BESIDE / repo) / "LICENSE", to / f"{repo}.txt")
-    for p in (ROOT / "docs/licences").glob("*.txt"):
-        shutil.copyfile(p, to / p.name)
-    shutil.copyfile(BESIDE / "NeuralHome/home/CREDITS.md", to / "NeuralHome-credits.md")
+    """of the studio and of what was fetched; the other parts bring their own"""
+    shutil.copytree(ROOT / "docs/licences", to)
+    shutil.copyfile(ROOT / "LICENSE", to / "NeuralStudio.txt")
 
 
 def build(site, moves, folder):
@@ -192,15 +189,13 @@ def build(site, moves, folder):
         raise SystemExit("These repos have to lie beside this one: " + ", ".join(gone))
     if not shutil.which("node"):
         raise SystemExit("Building the page needs Node.js (https://nodejs.org), version 20 or later")
-    if site.exists() and any(site.iterdir()) and not (site / "files.json").is_file():
+    if site.exists() and any(site.iterdir()) and not (site / "web/parts.js").is_file():
         raise SystemExit(f"{site} holds something else; it was left alone")
     old, site = site, site.with_name(site.name + ".new")  # the old one stays until the new one is complete
     shutil.rmtree(site, ignore_errors=True)
-    shutil.copytree(ROOT / "web", site, ignore=shutil.ignore_patterns("python"))
-    shutil.copytree(BESIDE / "NeuralShaders/src", site / "shaders")
-    shutil.copytree(BESIDE / "NeuralBody/js", site / "body", ignore=shutil.ignore_patterns("*.json"))
-    shutil.copytree(BESIDE / "NeuralHome/src", site / "house")
-    shutil.copytree(BESIDE / "NeuralHome/home", site / "rooms", ignore=shutil.ignore_patterns("*.md"))
+    shutil.copytree(ROOT / "web", site / "web", ignore=shutil.ignore_patterns("python"))
+    for name in ("index.html", "style.css", "icon.svg", "sw.js"):
+        shutil.copyfile(ROOT / name, site / name)
     engine(site / "engine", folder)
     people(site / "people")
     if moves:
@@ -212,13 +207,6 @@ def build(site, moves, folder):
     node("freeze.mjs", site)
     licences(site / "licences")
     (site / ".nojekyll").write_text("")
-    # which files there are, and their sums: a second visit fetches only what has changed (sw.js)
-    sums = {p.relative_to(site).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()[:12] for p in sorted(site.rglob("*")) if p.is_file()}
-    for spare in ("sw.js", ".nojekyll"):
-        sums.pop(spare, None)
-    (site / "files.json").write_text(json.dumps(sums, indent=0), encoding="utf-8")
-    worker = site / "sw.js"
-    worker.write_text(worker.read_text(encoding="utf-8").replace("const FILES = {};", f"const FILES = {json.dumps(sums, separators=(',', ':'))};"))
     shutil.rmtree(old, ignore_errors=True)
     site.rename(old)
     return sum(p.stat().st_size for p in old.rglob("*") if p.is_file())

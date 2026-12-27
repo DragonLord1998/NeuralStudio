@@ -26,6 +26,7 @@ HARDEST = 900.0  # newtons
 SLOWEST, FASTEST = 0.25, 3.0  # times the usual speed of a movement
 ALONE = 6.0  # seconds after the last touch until somebody who lives here goes on with the day
 SLEEPS = ("bed_sleep", "sleep_side", "sleep_restless")
+READY = "../NeuralMotion/motions"  # seen from the studio; what was made to measure lies in the studio's own `moves`
 DROWSY = 4.0  # seconds until somebody who lies there and is left alone falls asleep
 STUMBLES, QUIET = 2.5, 0.3  # seconds, and metres a second
 HANGS, SETTLED = 0.36, 0.6  # metres over the floor: whose hips or chest are still higher after so many seconds of falling hangs over something
@@ -275,7 +276,7 @@ class World:
                 break
         clip = w["clip"] if w["clip"] in self.index["ready"] else self.index["like"].get(w["clip"])
         if clip:
-            yield f"moves/ready/{clip}.motion.json"
+            yield f"{READY}/{clip}.motion.json"
 
     def fetch_ahead(self, w):
         for file in self.candidates(w):
@@ -288,9 +289,9 @@ class World:
             while file in self.asked:
                 yield
             if m := self.files.get(file):
-                if "/ready/" in file and w.get("head") == "right":  # they all lie down with the head to the left
+                if file.startswith(READY) and w.get("head") == "right":  # they all lie down with the head to the left
                     m = people.mirrored(m)
-                return people.backwards(m) if "/ready/" in file and w.get("reverse") else m
+                return people.backwards(m) if file.startswith(READY) and w.get("reverse") else m
         return None
 
     # ---- errands ----

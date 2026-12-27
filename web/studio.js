@@ -1,8 +1,9 @@
 // NeuralStudio: somebody lives here. This file knows what is set and what is happening; the picture is in scene.js, the world in world.js,
 // fingers in touch.js, the sheets in sheets.js.
 import { using } from './camera.js';
-import { el } from './controls.js';
-import { Person } from './person.js';
+import { el, sorry } from './controls.js';
+import { file, need } from './files.js';
+import { at } from './parts.js';
 import { Scene } from './scene.js';
 import { SHEETS } from './sheets.js';
 import { Soft } from './soft.js';
@@ -110,6 +111,7 @@ class Studio {
     await this.begin().catch((e) => {
       if (!this.home) throw e;
       console.error(e);
+      this.ready();
       this.status(`${this.name} could not be shown: ${e.message}. The ${this.set.home} is open all the same.`, 'wrong');
     });
   }
@@ -170,20 +172,18 @@ class Studio {
 
   async fetchPerson(who) {
     if (!PUBLIC.test(who)) throw Error('nobody of that name');
-    const get = async (path) => {
-      const r = await fetch(new URL(path, import.meta.url));
-      if (!r.ok) throw Error(`${path} could not be loaded (${r.status})`);
-      return r;
-    };
-    const data = (path) => get(path).then((r) => r.arrayBuffer()),
-      about = get(`people/${who}.json`).then((r) => r.json()),
-      shape = about.then((a) => (a.shape ? data(`people/${who}.shape`) : null));
-    const [file, a, s] = await Promise.all([data(`people/${who}.glb`), about, shape]);
-    return { file, about: a, shape: s };
+    import('./person.js').catch(() => {}); // it is needed soon; `show` tells if it is not there
+    const [data, about, shape] = await Promise.all([
+      need(at('NeuralCharacterEngine', `examples/${who}.glb`)),
+      need(`people/${who}.json`).then((text) => JSON.parse(new TextDecoder().decode(text))),
+      file(`people/${who}.shape`), // without it the page works it out, for some seconds
+    ]);
+    return { file: data.buffer, about, shape: shape?.buffer };
   }
 
   async show(file, about, turn, shape) {
-    const person = await Person.create(this.scene.device, this.scene.options, file, about, shape);
+    const { Person } = await import('./person.js'), // it brings NeuralShaders; without that the home is open all the same
+      person = await Person.create(this.scene.device, this.scene.options, file, about, shape);
     if (turn !== this.turn) return person.destroy();
     this.person?.destroy();
     this.person = this.scene.person = person;
@@ -559,7 +559,7 @@ class Studio {
   store() {
     const w = navigator.serviceWorker;
     if (!w || !window.isSecureContext) return;
-    w.register(new URL('./sw.js', import.meta.url))
+    w.register(new URL('../sw.js', import.meta.url))
       .then(() => w.ready)
       .then((r) =>
         r.active.postMessage({
@@ -571,16 +571,6 @@ class Studio {
       )
       .catch((e) => console.warn('the next visit will load everything again:', e.message));
   }
-}
-
-function sorry(title, text, again = false) {
-  const box = document.querySelector('main#sorry');
-  box.querySelector('h1').textContent = title;
-  box.querySelector('p').textContent = text;
-  box.querySelector('button').hidden = !again;
-  box.querySelector('button').onclick = () => location.reload();
-  box.hidden = false;
-  for (const id of ['bar', 'line', 'sheet', 'choices']) $(id).hidden = true;
 }
 
 const studio = (window.studio = new Studio());
@@ -607,13 +597,8 @@ addEventListener('drop', (e) => {
 });
 document.addEventListener('visibilitychange', () => studio.world && studio.rest());
 
-studio.open().catch((e) => {
-  console.error(e);
-  studio.world?.rest(true);
-  if (e.message === 'no webgpu')
-    sorry(
-      'This browser cannot show the studio',
-      'It needs WebGPU, which draws on the graphics card. Current versions of Chrome, Edge and Safari have it: on an iPad or iPhone from version 26 of the system on, on a Mac and on Windows in any browser that is up to date.',
-    );
-  else sorry('The studio could not be opened', `${e.message}. Check the connection and try again.`, true);
-});
+export const open = () =>
+  studio.open().catch((e) => {
+    studio.world?.rest(true);
+    throw e;
+  });

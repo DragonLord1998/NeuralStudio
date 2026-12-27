@@ -20,7 +20,7 @@ for part in NeuralCharacterEngine NeuralBody NeuralShaders NeuralMotion NeuralHo
 pip install numpy scipy mujoco && python -m neuralstudio
 ```
 
-Building needs [Node.js](https://nodejs.org) as well. The first start puts the page together in `site/`, a folder of plain files for any web server that sends `.wasm` as `application/wasm`. It then uses the ready movements of NeuralMotion. For movements that fit every seat and tap exactly, run this before `python -m neuralstudio --build`; each of the 160 takes about a quarter of a minute:
+Building needs [Node.js](https://nodejs.org) as well. The first start puts the page together in `site/`, and loads the other parts from the folders beside this one. It then uses the ready movements of NeuralMotion. For movements that fit every seat and tap exactly, run this before `python -m neuralstudio --build`; each of the 160 takes about a quarter of a minute:
 
 ```
 python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHome/home/flat.json ../NeuralHome/home/cabin.json build/moves/alex
@@ -40,7 +40,9 @@ python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHo
 
 ## How it is made
 
-A worker beside the page runs Python in WebAssembly ([Pyodide](https://pyodide.org)) with the engine of the series and [MuJoCo](https://mujoco.org). The page draws with WebGPU and shows what the worker tells it. [docs/how-the-parts-fit.md](docs/how-the-parts-fit.md) describes all of it. `.github/workflows/pages.yml` builds the site from the repos and puts it online.
+A worker beside the page runs Python in WebAssembly ([Pyodide](https://pyodide.org)) with the engine of the series and [MuJoCo](https://mujoco.org). The page draws with WebGPU and shows what the worker tells it. [docs/how-the-parts-fit.md](docs/how-the-parts-fit.md) describes all of it. `.github/workflows/pages.yml` puts it online.
+
+The studio holds nothing of the other parts. The page loads them while it runs, each from its own address beside this one (`web/parts.js`), so whatever is mended in a part is in the studio at the next visit. If a part cannot be reached, or has just been changed so that the two do not fit, the page says which one, and what does not need it goes on.
 
 ## Measured
 
@@ -67,6 +69,7 @@ node tests/engine.mjs                   # the engine in WebAssembly against the 
 node tests/view.mjs                     # where the eye goes for each of the uses, how the blanket opens and covers, a cushion under the head, closed eyes
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser
+node tests/parts.js                     # nothing of the other parts is in the site, and what the page says when one of them is gone
 ```
 
 ## Still open
@@ -94,7 +97,7 @@ Seven repos that fit together. Each one is meant to work alone, and all of them 
 
 ## Characters
 
-Neither lies in this repo; the site takes them from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine):
+Neither lies in this repo; the page takes them from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine):
 
 - **Alex** by DragonLord1998, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The head is a changed version of the head of [GNM](https://github.com/google/GNM) by Google (Apache License 2.0), and the skin picture was made with the help of an image generator.
 - **Sam**, made with [MakeHuman](http://www.makehumancommunity.org), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).

@@ -2,7 +2,6 @@
 // Python module (python/mujoco.py) are copied over before a call and back after it. That is a few thousand numbers, about a microsecond.
 // Until NeuralCharacterEngine has it as its browser part.
 
-import { Limbs } from './limbs.js';
 import { nearest, weigh } from './sums.js';
 
 const ALL = (o, names) => names.map((n) => o[n]);
@@ -27,9 +26,7 @@ export function bridge(mujoco, memory) {
   };
   const models = [],
     datas = [],
-    balances = [],
-    rigs = [],
-    fades = [];
+    balances = [];
   // arrays of a model or data, one behind the other in Python's memory
   const copyIn = (o, block) => {
     let a = block.at;
@@ -248,19 +245,6 @@ export function bridge(mujoco, memory) {
             }
     },
     forget: (which) => (balances[which].last = null),
-    limbs: (rig) => rigs.push(new Limbs(rig)) - 1,
-    fade: () => fades.push({ first: -1, steps: false, sign: null }) - 1,
-    // address: both poses, 9 n + 3 numbers each; the new one takes the place of the first
-    mix(rig, fade, address, u) {
-      const L = rigs[rig],
-        n = L.n,
-        v = at(address, 2 * (9 * n + 3)),
-        turns = (o) => Array.from({ length: n }, (_, j) => Array.from(v.subarray(o + 9 * j, o + 9 * j + 9))),
-        second = 9 * n + 3;
-      const [R, h] = L.mix(turns(0), Array.from(v.subarray(9 * n, second)), turns(second), Array.from(v.subarray(second + 9 * n)), u, fades[fade]);
-      R.forEach((A, j) => v.set(A, 9 * j));
-      v.set(h, 9 * n);
-    },
     nearest: (a, b, far, which, n, m, dim, k) => nearest(at(a, n * dim), at(b, m * dim), n, m, dim, k, at(far, m * k), at(which, m * k)),
     contacts(i) {
       const all = datas[i].o.contact,

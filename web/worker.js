@@ -1,11 +1,12 @@
 // The world beside the page: Python (Pyodide) with the engine, and MuJoCo. It runs in a worker of its own, so the picture never waits for it.
 // In come { t: 'start', name, file, home }, { t: 'say', m }, { t: 'still' } (that world is over) and { t: 'rest', on }. Out go the news of neuralstudio/world.py, and how far the start has come.
 import { file, need, unpacked } from './files.js';
+import { at } from './parts.js';
 import { bridge } from './physics.js';
 
 const RATE = 1000 / 30, // milliseconds between two moments
   LONGEST = 0.05; // seconds; if the device cannot keep up, the world goes slower instead of jumping
-const here = new URL('.', import.meta.url);
+const here = new URL('../', import.meta.url);
 
 let python = null, // functions of neuralstudio/inside.py
   resting = false,
@@ -17,8 +18,8 @@ const tell = (t, more) => postMessage({ t, ...more });
 const early = {
   code: need('engine/python.zip', 'low'),
   memory: unpacked('engine/pyodide/start.bin.gz', 'low'),
-  library: import('./engine/pyodide/pyodide.mjs'),
-  physics: import('./engine/mujoco/mujoco.js'),
+  library: import('../engine/pyodide/pyodide.mjs'),
+  physics: import('../engine/mujoco/mujoco.js'),
   wasm: need('engine/pyodide/pyodide.asm.wasm', 'low'), // only so that the browser has it
 };
 for (const x of Object.values(early)) x.catch(() => {}); // told when it is waited for
@@ -29,7 +30,7 @@ async function begin() {
     lap = (name) => (took[name] = Math.round(performance.now() - began));
   tell('start', { step: 'python' });
   const again = (name, get) => early[name].catch(get), // a second try, if the first one found no connection
-    physics = again('physics', () => import('./engine/mujoco/mujoco.js')).then((m) => m.default());
+    physics = again('physics', () => import('../engine/mujoco/mujoco.js')).then((m) => m.default());
   physics.catch(() => {});
   const { loadPyodide } = await early.library,
     memory = await again('memory', () => unpacked('engine/pyodide/start.bin.gz'));
@@ -64,8 +65,8 @@ async function start({ name, file: own, home }) {
   const mine = ++turn;
   await (ready ||= begin());
   const [character, plan, list, kept] = await Promise.all([
-    own ? new Uint8Array(own) : need(`people/${name}.glb`),
-    (plans[home] ||= text(`rooms/${home}.json`)),
+    own ? new Uint8Array(own) : need(at('NeuralCharacterEngine', `examples/${name}.glb`)),
+    (plans[home] ||= text(at('NeuralHome', `home/${home}.json`))),
     (index.text ||= text('moves/index.json')),
     own ? null : file(`people/${name}.body`),
   ]);

@@ -10,6 +10,7 @@ import nce.engine
 import nce.rig
 import numpy as np
 
+EFFORT = 4  # how hard the joints work changes slowly: it is looked at in every so many moments
 TALL, WIDE = (1.40, 2.10), (0.85, 1.30)  # metres; how thick the flesh is, 1 is as in the file
 
 
@@ -42,7 +43,7 @@ def prepared(c):
 def engine(c, kept=None):
     """an engine for this character; kept: what `prepared` gave for it"""
     if not kept:
-        return nce.Engine(c)
+        return nce.Engine(c, effort_every=EFFORT)
     of_rig, of_body = pickle.loads(kept)
 
     def rig(c):
@@ -62,7 +63,7 @@ def engine(c, kept=None):
     Rig, Body = nce.engine.Rig, nce.engine.Body
     nce.engine.Rig, nce.engine.Body = rig, body
     try:
-        return nce.Engine(c)
+        return nce.Engine(c, effort_every=EFFORT)
     finally:
         nce.engine.Rig, nce.engine.Body = Rig, Body
 

@@ -2,7 +2,9 @@
 // round the middle of the eyeball until they meet, and the skin above follows. Three bones for each eye do that: the upper lid, the upper lid half
 // way, so that skin which hangs between it and the head does not cut through the ball, and the lower lid. They cost nothing while drawing.
 // Until NeuralShaders has eyelids that close.
-import { piecesOf } from './shaders/mesh.js';
+import { load } from './parts.js';
+
+const { piecesOf } = await load('NeuralShaders', 'mesh');
 
 const STEP = Math.PI / 90, // of the map of what covers an eye: two degrees
   SIDE = 40, // steps to each side,

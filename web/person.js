@@ -1,7 +1,9 @@
 // Somebody in the picture: the skin of a .glb with the parts of NeuralShaders, moved by the bones of the world.
-import { createCharacter, makeHumanMarks, readCharacter } from './shaders/index.js';
 import { Blink, Lids } from './lids.js';
+import { load } from './parts.js';
 import { shapeFrom } from './shape.js';
+
+const { createCharacter, makeHumanMarks, readCharacter } = await load('NeuralShaders', 'all');
 
 export class Person {
   // about: { bones: names in the order of the world, roles: { hips: 3, ... }, made }, from the world or from people/<name>.json

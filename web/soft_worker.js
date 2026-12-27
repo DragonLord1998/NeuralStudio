@@ -2,7 +2,6 @@
 // In come { t: 'start', name, mesh, soft }, { t: 'firm', soft } and { t: 'moment', time, matrices, air, by, normals }, the last two to be used again.
 // Out go { t: 'ready', files }, { t: 'none', text } and { t: 'skin', time, by, normals, ms }.
 import { unpacked } from './files.js';
-import { Under } from './under.js';
 
 const SLOW = 18, // milliseconds for a moment, of the 33 there are; above that the network is left out
   SEEN = 60; // moments that are looked at for this
@@ -11,7 +10,8 @@ let under = null,
   costs = [];
 
 async function start({ name, mesh, soft }) {
-  const file = await unpacked(`people/${name}.soft.gz`, 'low');
+  const { Under } = await import('./under.js'), // not above: what is said to a worker that still waits for a part is lost
+    file = await unpacked(`people/${name}.soft.gz`, 'low');
   under = new Under(file.buffer, mesh);
   if (soft !== 1) under.firm(soft);
   postMessage({ t: 'ready', files: performance.getEntriesByType('resource').map((e) => e.name) });

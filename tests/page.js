@@ -1,47 +1,15 @@
-// The built site in a real browser, served as GitHub Pages does it: plain files, packed text, under /NeuralStudio/.
+// The built site in a real browser, served as GitHub Pages does it: plain files, packed text, under /NeuralStudio/, and the other parts beside it.
 //
 //   python tools/build_site.py && npm install playwright && npx playwright install chromium
 //   node tests/page.js [folder of the site] [folder for pictures]
 //
 //   CHROMIUM  a browser of your own instead of the one Playwright brings
-const fs = require('node:fs'),
-  http = require('node:http'),
-  path = require('node:path'),
-  zlib = require('node:zlib'),
-  { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
+const path = require('node:path'),
+  { chromium } = require(process.env.PLAYWRIGHT || 'playwright'),
+  { ARGS, serve } = require('./server.js');
 
 const site = path.resolve(process.argv[2] || path.join(__dirname, '..', 'site')),
-  pictures = process.argv[3],
-  UNDER = '/NeuralStudio/',
-  KINDS = {
-    html: 'text/html',
-    js: 'text/javascript',
-    mjs: 'text/javascript',
-    css: 'text/css',
-    json: 'application/json',
-    svg: 'image/svg+xml',
-    webp: 'image/webp',
-    wasm: 'application/wasm',
-  };
-
-const sent = { bytes: 0, files: [] };
-const server = http.createServer((ask, answer) => {
-  const name = decodeURIComponent(ask.url.split('?')[0]),
-    file = path.join(site, name.slice(UNDER.length) || 'index.html');
-  if (!name.startsWith(UNDER) || !file.startsWith(site) || !fs.existsSync(file) || fs.statSync(file).isDirectory())
-    return answer.writeHead(404).end();
-  const kind = KINDS[path.extname(file).slice(1)],
-    text = kind && !kind.startsWith('image/webp'),
-    data = text ? zlib.gzipSync(fs.readFileSync(file)) : fs.readFileSync(file);
-  sent.bytes += data.length;
-  sent.files.push(name);
-  answer.writeHead(200, {
-    'Content-Type': kind || 'application/octet-stream',
-    'Cache-Control': 'max-age=600',
-    ...(text ? { 'Content-Encoding': 'gzip' } : {}),
-  });
-  answer.end(data);
-});
+  pictures = process.argv[3];
 
 let good = 0,
   bad = 0;
@@ -52,12 +20,11 @@ const check = (name, ok, more = '') => {
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 
 (async () => {
-  await new Promise((f) => server.listen(0, '127.0.0.1', f));
-  const address = `http://127.0.0.1:${server.address().port}${UNDER}`,
+  const { address, sent, server } = await serve(site),
     browser = await chromium.launch({
       executablePath: process.env.CHROMIUM || undefined,
       headless: true,
-      args: ['--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan'],
+      args: ARGS,
     }),
     context = await browser.newContext({ viewport: { width: 1366, height: 1024 }, hasTouch: true }),
     page = await context.newPage(),
@@ -165,6 +132,10 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   check('Escape closes the sheet', await page.evaluate(() => document.getElementById('sheet').hidden));
 
   const twice = sent.files.filter((f, i) => sent.files.indexOf(f) !== i);
+  check(
+    'what was worked out beforehand is used',
+    ['shape', 'body', 'soft.gz'].every((k) => sent.files.includes(`NeuralStudio/people/alex.${k}`)),
+  );
   check('nothing is loaded twice', !twice.length, [...new Set(twice)].join(' '));
 
   // ---- things are used ----

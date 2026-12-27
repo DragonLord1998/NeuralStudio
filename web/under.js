@@ -1,7 +1,8 @@
 // What lies under the skin of a character: soft parts that hang and swing (NeuralBody, js/tissue.js), and a chest and belly that grow with the breath.
 // It gives the way every point of the file goes before the bones move it, and the normals that belong to it. tools/soft.py wrote the file for it.
-import { Tissue } from './body/tissue.js';
-import { places } from './shaders/mesh.js';
+import { load } from './parts.js';
+
+const [{ Tissue }, { places }] = await Promise.all([load('NeuralBody', 'tissue'), load('NeuralShaders', 'mesh')]);
 
 const SOFTEST = 1.9; // times softer than the file, together with what a place is already: NeuralBody was trained up to 1.7
 

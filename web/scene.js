@@ -1,8 +1,10 @@
 // One picture after the other: the home, whoever is in it, and the size of the picture that this device can keep up with.
-import { createHome } from './house/home.js';
 import { dress } from './bed.js';
 import { Cushions, surfaces } from './cushion.js';
 import { Camera } from './camera.js';
+import { at, load } from './parts.js';
+
+const { createHome } = await load('NeuralHome', 'home');
 
 const SAMPLES = 4,
   DEPTH = 'depth24plus',
@@ -44,7 +46,7 @@ export class Scene {
   }
 
   async enter(name, progress) {
-    const home = await createHome(this.device, { ...this.options, plan: name, base: new URL('./rooms/', import.meta.url).href, progress });
+    const home = await createHome(this.device, { ...this.options, plan: name, base: at('NeuralHome', 'home/'), progress });
     this.home?.destroy();
     this.home = home;
     for (const b of home.blankets) dress(b);
