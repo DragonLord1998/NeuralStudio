@@ -19,6 +19,11 @@ const HAIR = [
   ['#c9b391', 'Light blond'],
   ['#a9a7a4', 'Grey'],
 ];
+const PUSHES = [
+  ['Gently', 160],
+  ['Firmly', 330],
+  ['Hard', 750],
+]; // newtons
 const BY = {
   alex: [
     'Alex is by DragonLord1998 (',
@@ -163,6 +168,7 @@ export const SHEETS = {
       toggle('Repeat', set.loop, (v) => studio.pace({ loop: v })),
       slider('Speed', { min: 0.25, max: 2, step: 0.05, value: set.speed, text: times }, (v) => studio.pace({ speed: v })),
       slider('Blending', { min: 0.1, max: 2, step: 0.1, value: set.blend, text: seconds }, (v) => studio.pace({ blend: v })),
+      group('Push', el('div', { className: 'pushes' }, ...PUSHES.map(([label, force]) => button(label, () => studio.push(force))))),
       list,
       none,
     ];

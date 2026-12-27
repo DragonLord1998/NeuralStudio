@@ -223,7 +223,7 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await page.mouse.move(chest[0] + 80, chest[1], { steps: 2 });
   await page.mouse.move(chest[0] + 190, chest[1], { steps: 2 });
   await page.mouse.up();
-  check('a flick pushes', await until(() => ['balancing', 'stepping', 'falling'].includes(studio.state), null, 4000));
+  check('a swipe pushes', await until(() => ['balancing', 'stepping', 'falling'].includes(studio.state), null, 4000));
   check('and it finds its feet again', await until(() => studio.state === 'standing', null, 40000));
 
   // somebody who walks is hard to hit: a press close beside is enough, and it comes along by the hand and forgets where it was going
@@ -250,6 +250,23 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   check('it has forgotten where it was going', await page.evaluate(() => studio.state === 'standing' && !studio.doing));
   await page.keyboard.press('ArrowLeft');
   check('with the keys there is a frame', (await ring()) === 'solid');
+
+  // ---- a fall ----
+  await page.click('[data-sheet=movement]');
+  await page.click('button:has-text("Hard")');
+  check('the button in the sheet pushes too', await until(() => ['balancing', 'stepping', 'falling'].includes(studio.state), null, 4000));
+  await page.keyboard.press('Escape');
+  let floor = 0;
+  if (await until(() => studio.state === 'lying', null, 6000)) {
+    const down = Date.now();
+    await wait(1500);
+    const [x, y] = await page.evaluate(() => spot(studio.person.joint('hips')));
+    check('whoever lies on the floor is in the picture', x > 60 && x < 1306 && y > 40 && y < 990, `${Math.round(x)},${Math.round(y)}`);
+    await look('floor');
+    await until(() => studio.state !== 'lying', null, 15000);
+    floor = (Date.now() - down) / 1000;
+  }
+  check('up again', (await until(() => studio.state === 'standing', null, 40000)) && floor < 7, `${floor.toFixed(1)} s on the floor`);
 
   // ---- a thing, the light, a movement ----
   await page.evaluate(() => studio.choices({ thing: 'lamp_hall' in studio.home.things ? 'lamp_hall' : 'floor_lamp', part: 'light' }, 400, 500));

@@ -8,6 +8,8 @@ from neuralhome import Flat
 
 from .world import World
 
+MOMENT = 0.028  # seconds of the thirtieth that a moment has; the rest is for the messages
+
 world = None
 
 
@@ -15,6 +17,7 @@ def begin(name, character, plan, index, kept):
     global world
     world = None  # if this one fails, there is none
     world = World(name, character.to_bytes(), flat(plan), json.loads(index), kept=kept.to_bytes() if kept else None)
+    world.spare = MOMENT
 
 
 def flat(plan):

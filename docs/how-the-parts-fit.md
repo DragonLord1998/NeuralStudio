@@ -54,6 +54,13 @@ News are pairs of a dict with `t` and bytes or `None`:
 - MuJoCo's Python package does not run in Pyodide. `web/python/mujoco.py` and `web/physics.js` offer the functions that the engine uses and pass them on to `@mujoco/mujoco`. The two WebAssembly modules have separate memories, so arrays are copied before and after each call.
 - `web/python/scipy` holds the five functions of SciPy that the engine needs, and two names that NeuralBody asks for when it is loaded; the package itself is a download of 14 MB. `web/python/quick.py` replaces a few slow functions. `tests/engine.mjs` compares all three with the originals.
 
+### Pushes, and the way up again
+
+A swipe over the figure is a `push`; how strong follows from the speed of the finger in pixels a second, by the clock of the finger (`web/touch.js`), as a slow page hears of it late. The sheet "Movement" has the same as three buttons.
+
+- Whoever lies on the floor waits until the engine has planned the way up: six looks a moment, a thousand looks for a difficult one, seven seconds. `World.find_a_way_up` lets it think for as long as the moment lasts, and after 0.7 seconds of that the best way so far is taken. `quick.py` keeps the poses of a route while it is planned, and looks at all things around at once: one moment among furniture took up to 1.9 s before.
+- Pushed against furniture somebody could step and be pushed back by it for half a minute. After 2.5 s of that the first quiet moment with both feet on the floor counts as balance (`World.stumble`), and `World.tidy` leads out of whatever they stand in.
+
 ### A quick start
 
 Python reads and compiles its library each time it starts: eight seconds on a slow laptop. `tools/freeze.mjs` does that once, when the site is built. It starts Pyodide, imports whatever the world needs, and keeps the memory in `engine/pyodide/start.bin.gz` (`_makeSnapshot` and `_loadSnapshot` of Pyodide, which are not part of its promises, so its version is fixed). The library then only holds what is not in that memory, and numpy and the world come compiled, in `engine/python.zip`. In the end a Python is started from these files, and somebody walks, sits, falls and gets up in it; if that fails, nothing is built.

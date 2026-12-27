@@ -11,9 +11,11 @@ Files such as movements are asked for with {"t": "want", "file": ...}; `world.gi
 
 import json
 import math
+import time
 
 import nce
 import numpy as np
+from nce import rise
 
 from . import held, measure, people
 from .day import PAUSE, Day
@@ -26,6 +28,8 @@ SLOWEST, FASTEST = 0.25, 3.0  # times the usual speed of a movement
 ALONE = 6.0  # seconds after the last touch until somebody who lives here goes on with the day
 SLEEPS = ("bed_sleep", "sleep_side", "sleep_restless")
 DROWSY = 4.0  # seconds until somebody who lies there and is left alone falls asleep
+PATIENCE, FINE = 0.7, rise.FINE  # seconds of looking for a way to get up; whoever has found none that is fine by then takes the best so far
+STUMBLES, QUIET = 2.5, 0.3  # seconds, and metres a second
 STANDS = 1.5  # seconds until it steps out of something it was pushed into
 REACH = 2.2  # metres: furniture further away cannot be bumped into
 SEES = 4.5  # metres: so close a visitor is looked at
@@ -68,6 +72,9 @@ class World:
         self.lies, self.asleep = 0.0, False
         self.visitor, self.glance, self.meets = None, 0.0, True
         self.moments = 0
+        self.spare = 0.0  # seconds that a moment may take altogether, if there is something to think about
+        self.thinks = None  # since when, about how to get up
+        self.stumbling = 0.0
         self.parts = {}
         c = self.c
         self.arm = {j: s for s in "lr" for j in range(len(c.names)) if self.hangs_on(j, c.roles[f"forearm_{s}"])}
@@ -389,7 +396,7 @@ class World:
     # ---- a moment ----
     def step(self, dt):
         """dt: seconds, best 1/60 to 1/30"""
-        e = self.engine
+        e, began = self.engine, time.perf_counter()
         self.dt = dt = min(max(float(dt), 1e-3), 0.05)
         self.time += dt
         self.alone += dt
@@ -401,6 +408,7 @@ class World:
             if abs(self.lift - self.lowering) < 1e-3:
                 self.lift, self.lowering = self.lowering, None
         self.moments += 1
+        self.stumble(dt)
         if (e.busy or e.state == "led") and self.moments % 8 == 0:
             self.surround()
         self.rest()
@@ -414,6 +422,32 @@ class World:
         if self.moments % 30 == 0:
             self.tell(t="breath", rate=round(self.lungs.x[0], 1), litres=round(self.lungs.x[1] * self.lungs.quiet[1] * 1000, 2))
         self.pose()
+        self.find_a_way_up(began + self.spare)
+
+    def stumble(self, dt):
+        """Pushed against furniture, somebody can step and be pushed back by it for half a minute. After a while the first quiet moment with both
+        feet on the floor is good enough: from there the engine puts the feet side by side as after any push, and `tidy` leads out of the furniture"""
+        body = self.engine.living
+        if not body.on or body.grip or self.engine.state not in ("balancing", "stepping"):
+            self.stumbling = 0.0
+            return
+        self.stumbling += dt
+        if self.stumbling > STUMBLES and self.engine.state == "balancing" and np.linalg.norm(body.d.qvel[:3]) < QUIET:
+            body.rests = dt
+
+    def find_a_way_up(self, until):
+        """Whoever has fallen lies there until the engine has found a way to get up. It looks at a few moments of it each time, so that no picture
+        has to wait, and that can take seven seconds. There is time for more while somebody lies still"""
+        up = self.engine.up
+        if not up or up.ready:
+            self.thinks, rise.FINE = None, FINE
+            return
+        now = time.perf_counter()
+        self.thinks = self.thinks or now
+        if now - self.thinks > PATIENCE:
+            rise.FINE = math.inf
+        while not up.ready and time.perf_counter() < until:
+            up.think(1)
 
     def pose(self):
         """how the bones lie now: bones x 12 numbers that carry the points of the file into the room, and 12 more for what it holds"""

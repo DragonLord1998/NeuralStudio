@@ -8,7 +8,7 @@ It needs WebGPU: a current Chrome, Edge or Safari (from iPadOS, iOS and macOS 26
 
 - Tap a thing and choose what to do with it. Alex walks there, opens the doors on the way, and does it.
 - Tap the floor, and Alex goes there.
-- Take Alex by the hand and lead the way. Drag anywhere else to pull, flick to push.
+- Take Alex by the hand and lead the way. Drag anywhere else to pull. A quick swipe pushes: a light one makes Alex take a step, a strong one ends on the floor.
 - Drag beside the figure to look round. Two fingers or the wheel come closer; far away the flat becomes a model.
 - "Live here" under Home: left alone, Alex finds something to do.
 
@@ -29,7 +29,7 @@ python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHo
 ## What works
 
 - [x] Two free characters, Alex and Sam, or your own `.glb` with a skeleton; tone of the skin, colour of eyes and hair
-- [x] Movement: a list of 120 to search, with speed and blending; walking, being led, pushed and pulled, falling and getting up
+- [x] Movement: a list of 120 to search, with speed and blending; walking, being led, pushed and pulled, falling and getting up again
 - [x] Home: a flat and a cabin, by day and in the evening, with 166 things to do
 - [x] It lives in the flat by itself, blinks, and closes its eyes when it sleeps
 - [x] Soft parts hang and swing, softer or firmer as you like; chest and belly grow with every breath, which gets faster and deeper with effort. For Alex and Sam; a file of your own only breathes with chest and shoulders
@@ -55,6 +55,7 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 | Soft parts and breath, for each moment, in a worker of their own | 9 to 14 ms; pictures a second stay the same within 3 % |
 | One moment of the world (30 a second) while standing, while walking | 7 to 9 ms, 14 to 21 ms |
 | ... while balancing after a push (Node.js, the same files) | 42 ms, so it goes slower than real time there |
+| On the floor after a hard push, until getting up begins | 2 to 4 s |
 | The engine in WebAssembly against the native one, 20 seconds with a push, a fall and getting up | never more than 0.5 mm apart |
 
 ## Tests

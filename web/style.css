@@ -475,6 +475,17 @@ input[role='switch']:checked::after {
   font-weight: 500;
   padding: 0 16px;
 }
+.pushes {
+  display: flex;
+  gap: 8px;
+}
+.pushes button {
+  flex: 1;
+  min-height: 46px;
+  border-radius: 14px;
+  background: var(--press);
+  font-weight: 500;
+}
 @media (hover: hover) {
   .rows button:hover,
   #choices button:hover,
@@ -485,6 +496,7 @@ input[role='switch']:checked::after {
   }
 }
 .rows button:active,
+.pushes button:active,
 #choices button:active {
   background: var(--line);
 }

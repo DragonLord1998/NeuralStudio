@@ -367,6 +367,14 @@ class Studio {
     this.world.say(m);
   }
 
+  // a push without a swipe, from where the visitor stands
+  push(force) {
+    const { person, scene } = this,
+      [x, , z] = scene.seen.ahead,
+      at = person?.joint('chest');
+    if (at) this.send({ do: 'push', bone: person.roles.chest, at, way: [x, 0, z], force });
+  }
+
   // ---- what can be set ----
   // somebody else, or another home
   change() {

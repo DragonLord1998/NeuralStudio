@@ -4,14 +4,18 @@
 
 Uses the ready movements of NeuralMotion; the site has the same ones made to measure. About a minute."""
 
+import copy
+import importlib.util
 import json
 import math
 import random
 import sys
 import tempfile
+import types
 import unittest
 from functools import lru_cache
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -21,6 +25,7 @@ from neuralstudio import parts  # noqa: E402
 
 parts.python_parts()
 import index as movements  # noqa: E402
+from nce import rise  # noqa: E402
 from neuralhome import Flat  # noqa: E402
 
 from neuralstudio import people  # noqa: E402
@@ -295,6 +300,84 @@ class Doors(unittest.TestCase):
             p.w.say({"do": "walk", "at": [-0.2, -3.1]})
             self.assertGreater(self.room(p, "door_bath", 20, lambda p: p.place[0] > -0.4), 0.2)
             self.assertGreater(p.place[0], -0.41)
+
+
+class Pushes(unittest.TestCase):
+    """a light push is caught with a step, a strong one ends on the floor, and nobody lies there for long"""
+
+    def push(self, p, way, force, bone="chest"):
+        j = int(p.w.c.roles[bone])
+        p.w.say(dict(do="push", bone=j, at=(p.w.engine.places[j] + [0, p.w.lift, 0]).tolist(), way=way, force=force))
+        seen, end = {}, p.time + 25
+        while p.time < end and not (p.w.engine.state == "standing" and seen and not p.w.errand):
+            p.go(1 / 30)
+            seen[p.w.engine.state] = seen.get(p.w.engine.state, 0) + 1 / 30
+        self.assertTrue(p.go(15, lambda q: q.w.engine.state == "standing" and not q.w.errand and q.w.stood > 1.6), "stands in the way")
+        return seen
+
+    def test_light_and_strong(self):
+        for who in ("alex", "sam"):
+            with self.subTest(who):
+                p = Page(who)
+                p.w.live, p.w.spare = False, 0.028
+                p.go(1)
+                seen = self.push(p, [0.2, 0, 1], 200)
+                self.assertTrue({"stepping", "balancing"} & set(seen))
+                self.assertNotIn("falling", seen)
+                strong = [self.push(p, way, 800) for way in ([0, 0, -1], [1, 0, 0.2], [0, 0, 1], [-1, 0, 0])]
+                falls = [seen["lying"] for seen in strong if "lying" in seen]
+                self.assertGreaterEqual(len(falls), 2)
+                self.assertLess(max(falls), 4.5)
+
+    def test_beside_furniture(self):
+        """leaning against a thing nobody stumbles for half a minute, and they find their feet without a jerk"""
+        way, at = [0.02852057432678691, -0.0021390313982203903, 0.2646062913766632], [1.7009377306175038, 1.252092018414228, 1.636810709003366]
+        for wait in (4.0, 4.1, 4.3):  # each of them took 18 seconds and more; to the last digit, as the smallest difference grows
+            p = Page()
+            p.w.live = False
+            p.go(wait)
+            p.w.say(dict(do="push", bone=int(p.w.c.roles["chest"]), at=at, way=way, force=157.45835904195008))
+            fastest, before, began = 0.0, p.w.engine.places.copy(), p.time
+            while p.time < began + 20 and not (p.time > began + 1 and p.w.engine.state == "standing"):
+                p.go(1 / 30)
+                now = p.w.engine.places.copy()
+                if p.w.stumbling == 0 and p.time > began + 1:
+                    fastest = max(fastest, float(np.linalg.norm(now - before, axis=1).max()) * 30)
+                before = now
+            self.assertLess(p.time - began, 9)
+            self.assertLess(fastest, 3.0)  # metres a second
+
+    def test_a_way_up_is_found_sooner_and_is_the_same(self):
+        """what web/python/quick.py does in the browser: the same numbers with less work"""
+        for name, more in (("pyodide", {}), ("pyodide.ffi", dict(to_js=None))):
+            module = types.ModuleType(name)
+            module.__dict__.update(more)
+            sys.modules.setdefault(name, module)
+        spec = importlib.util.spec_from_file_location("quick", ROOT / "web/python/quick.py")
+        quick = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(quick)
+        dice = np.random.default_rng(1)
+        for n in (0, 1, 7, 30):
+            boxes = np.c_[dice.uniform(-2, 2, (n, 3)), dice.uniform(0.1, 1.5, (n, 3)), dice.uniform(-3, 3, n)]
+            points = dice.uniform(-2, 2, (3, 20, 3))
+            self.assertAlmostEqual(rise.depth(points, boxes), quick.depth(points, boxes), places=12)
+        p = Page("sam")
+        p.w.live = False
+        j = int(p.w.c.roles["chest"])
+        p.w.say(dict(do="push", bone=j, at=p.w.engine.places[j].tolist(), way=[1, 0, 0.2], force=800))
+        self.assertTrue(p.go(20, lambda q: q.w.engine.up))
+        up = p.w.engine.up
+        other = copy.copy(up)
+        other.work = other.plan(other.choose(*up.lies, p.w.engine.things))
+        up.think()
+        with mock.patch.object(rise.Up, "at", quick.at):
+            other.think()
+            theirs = [other.at(t) for t in np.linspace(0, up.long, 40)]
+        self.assertEqual((up.name, up.long), (other.name, other.long))
+        self.assertGreater(np.abs(up.lift).max(), 0)
+        for t, (R, h) in zip(np.linspace(0, up.long, 40), theirs):
+            mine = up.at(t)
+            self.assertLess(max(np.abs(mine[0] - R).max(), np.abs(mine[1] - h).max()), 1e-9)
 
 
 class Breath(unittest.TestCase):
