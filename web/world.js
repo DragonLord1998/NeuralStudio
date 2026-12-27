@@ -65,7 +65,15 @@ export class World {
     if (!this.meant) return;
     for (const n of m.news) {
       if (n.t === 'pose') {
-        this.poses.push({ time: n.time, air: n.air || 0, values: n.values || null, holds: n.holds || null, numbers: new Float32Array(n.data) });
+        this.poses.push({
+          time: n.time,
+          air: n.air || 0,
+          values: n.values || null,
+          helps: n.helps,
+          holds: n.holds || null,
+          open: n.open,
+          numbers: new Float32Array(n.data),
+        });
         if (this.poses.length > 6) this.poses.shift();
         this.on.moment(this.poses.at(-1));
       } else if (n.t === 'hello') {
@@ -92,7 +100,7 @@ export class World {
       n = Math.min(a.numbers.length, b.numbers.length),
       out = b.numbers.slice();
     if (a.holds === b.holds) for (let i = 0; i < n; i++) out[i] = a.numbers[i] + (b.numbers[i] - a.numbers[i]) * u;
-    this.holds = b.holds;
+    Object.assign(this, { holds: b.holds, open: b.open });
     return out;
   }
 }

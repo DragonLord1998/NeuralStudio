@@ -64,7 +64,7 @@ class Page:
                 elif head["t"] == "pose":
                     self.bones = np.frombuffer(data, "<f4").reshape(-1, 3, 4)
                     assert np.isfinite(self.bones).all()
-                    self.skin = head.get("values", self.skin)
+                    self.skin, self.pose = head.get("values", self.skin), head
                 else:
                     self.news.append(head)
             if until and until(self):
@@ -134,11 +134,18 @@ class Uses(unittest.TestCase):
         p.w.say(dict(do="use", thing="book_hall", what="read"))
         self.assertTrue(p.go(60, p.phase("loop")))
         self.assertEqual(p.w.who.errand.holds, "book_hall")
-        at = p.bones[-1][:, 3] + p.bones[-1][:, :3] @ [0, 0.015, 0]
-        hand = p.w.engine.places[p.w.c.roles["hand_r"]]
-        self.assertLess(np.linalg.norm(at - hand), 0.16)
+        p.go(1)
+        self.assertEqual((p.pose["holds"], p.pose["open"]), ("book_hall", True))
         self.assertEqual(len(p.bones), len(p.w.c.names) + 1)
+        e, r = p.w.engine, p.w.c.roles
+        for side in "lr":  # the book is open, a hand at each side of it
+            self.assertLess(np.linalg.norm(p.bones[-1][:, 3] - e.places[r[f"hand_{side}"]]), 0.25)
+        # what is drawn has the fingers closed round it; the engine keeps its own bones, or the hands would drift with every moment
+        closed = np.abs(p.bones[:-1] - e.matrices).max((1, 2)) > 0.01
+        self.assertTrue(closed[r["index_1_r"]])
+        self.assertFalse(closed[r["hips"]] or closed[r["head"]] or closed[r["foot_l"]])
         self.leave(p)
+        p.go(0.5)  # it glides back into its place
         self.assertEqual(len(p.bones), len(p.w.c.names))
 
     def test_steps_into_the_bath_and_out(self):
@@ -385,14 +392,8 @@ class Pushes(unittest.TestCase):
                 hang.append(thing)
         self.assertLessEqual(len(hang), 1, hang)
 
-    def test_a_push_goes_where_the_floor_is_free(self):
+    def test_a_push_may_leave_the_way_to_the_world(self):
         p = Page()
-        for x, z in ((1.9, 1.7), (0.2, 1.2), (-1.8, -1.2)):
-            p.w.engine.place(x, z, 0.0)
-            for a in np.arange(8) * np.pi / 4:
-                ways = [np.array([np.sin(b), 0, np.cos(b)]) for b in (a, a + np.pi / 2, a - np.pi / 2)]
-                room = [next(d for d in np.arange(1.8, -0.1, -0.1) if d <= 0 or p.w.flat.roomy((x, z), (x, z) + d * w[[0, 2]]) > 0) for w in ways]
-                self.assertEqual(p.w.freest(ways).tolist(), ways[int(np.argmax(room))].tolist())
         p.w.say(dict(do="push", bone=int(p.w.c.roles["chest"]), at=[0, 1.2, 0], way=[[0, 0, 1], [1, 0, 0]], force=100))
         self.assertFalse(p.all("wrong"))
         p.w.say(dict(do="push", bone=int(p.w.c.roles["chest"]), at=[0, 1.2, 0], way=[[0, 0, 1], "x"], force=100))

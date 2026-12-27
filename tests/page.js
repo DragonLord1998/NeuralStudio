@@ -78,17 +78,20 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   check('soft parts come by themselves', await until(() => studio.person.by, null, 20000));
   await wait(2500);
   const hangs = await page.evaluate(async () => {
-    const { person } = studio,
-      reach = () => person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-    let seen, springs;
-    // on a slow computer the network is left out after some seconds, and the skin goes to another place once: then it is measured again
-    do {
-      springs = person.flesh.springs;
+    const { person, world } = studio,
+      reach = () => person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0),
       seen = [];
-      await new Promise((r) => setTimeout(r, 1000));
-      for (let k = 0; k < 20; k++) (seen.push(reach()), await new Promise(requestAnimationFrame));
-    } while (person.flesh.springs !== springs);
-    return { reach: 1000 * seen[0], quiver: 1000 * (Math.max(...seen) - Math.min(...seen)), ms: person.flesh.ms };
+    // long enough for a slow computer to leave the network out meanwhile: nobody may see that
+    for (const end = performance.now() + 6000; performance.now() < end;)
+      (seen.push([world.shown, 1000 * reach()]), await new Promise(requestAnimationFrame));
+    // the most within a third of a second by the clock of the world, at every moment; a breath is slower. Always the next picture too, however late it comes
+    const quiver = Math.max(
+      ...seen.map(([t], k) => {
+        const near = seen.filter(([u], n) => (n >= k && u <= t + 0.33) || n === k + 1).map(([, v]) => v);
+        return Math.max(...near) - Math.min(...near);
+      }),
+    );
+    return { reach: seen[0][1], quiver, ms: person.flesh.ms };
   });
   check(
     'they hang a little and are calm while standing',
@@ -127,24 +130,15 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
       'the breath can be read',
       await until(() => /^\d+ breaths a minute, \d\.\d litres each, \d+ heartbeats$/.test(document.getElementById('breaths').textContent)),
     );
-    // While the breath is held: the skin goes up with the chest, by nearly as much as softer parts hang lower. A slow device has springs alone,
-    // which give less. In Node, with these two settings, Alex hangs 7.2 mm lower with the network and 3.3 mm with springs alone
+    // While the breath is held: the skin goes up with the chest, by nearly as much as softer parts hang lower
     await page.getByLabel('Breath').fill('0');
-    const hang = () => page.evaluate(() => [1000 * studio.person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0), studio.person.flesh.springs]);
-    let before, after;
-    do {
-      await page.getByLabel('Softness').fill('0.5');
+    const hang = async (softness) => {
+      await page.getByLabel('Softness').fill(softness);
       await wait(1500);
-      before = await hang();
-      await page.getByLabel('Softness').fill('1');
-      await wait(1500);
-      after = await hang();
-    } while (after[1] && !before[1]); // it has just found out that it is slow: once more
-    check(
-      'softer parts hang lower',
-      before[1] === after[1] && after[0] > before[0] + (after[1] ? 2.5 : 5),
-      `${before[0].toFixed(1)}, then ${after[0].toFixed(1)} mm, ${after[1] ? 'springs alone' : 'with the network'}`,
-    );
+      return page.evaluate(() => 1000 * studio.person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0));
+    };
+    const [before, after] = [await hang('0.5'), await hang('1')];
+    check('softer parts hang lower', after > before + 5, `${before.toFixed(1)}, then ${after.toFixed(1)} mm`);
     await page.getByLabel('Softness').fill('0.5');
     await page.getByLabel('Breath').fill('1');
   }
@@ -350,6 +344,28 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await look('movement');
   await page.click('[data-sheet=movement]');
 
+  // ---- hands and water ----
+  await page.evaluate(() => studio.use('cup_hall', 'drink'));
+  const inHand = () => {
+    const cup = studio.home.held.get('cup_hall')?.matrix,
+      wrist = studio.person.joint('hand_r');
+    return studio.doing?.phase === 'loop' && cup && Math.hypot(...wrist.map((v, i) => cup[4 * i + 3] - v)) < 0.2;
+  };
+  check('the cup is in the hand', await until(inHand, null, 60000), await line());
+  await page.evaluate(() => {
+    const { drawing } = studio.person,
+      tell = drawing.values.bind(drawing);
+    window.wet = 0; // the largest part of the skin so far that was drawn wet
+    drawing.values = (v) => {
+      if (v.wet?.length) window.wet = Math.max(window.wet, v.wet.filter((w) => w > 0.2).length / v.wet.length);
+      tell(v);
+    };
+    studio.use('bathtub', 'shower');
+  });
+  const wet = await until(() => window.wet > 0.1, null, 90000);
+  check('the shower wets the skin', wet, `${Math.round(100 * (await page.evaluate(() => window.wet)))} % of it, ${await line()}`);
+  await look('shower');
+
   // ---- other sizes ----
   for (const [w, h] of [
     [820, 1180],
@@ -404,6 +420,13 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
         () => false,
       ),
   );
+  const soft = await again
+    .waitForFunction(() => studio.person?.by, null, { timeout: 30000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  check('soft parts come without a connection too', soft);
   check('no errors on the way', !wrong.length, wrong.join(' | ').slice(0, 600));
   await browser.close();
   server.close();

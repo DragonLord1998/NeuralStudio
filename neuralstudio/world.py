@@ -14,17 +14,15 @@ import math
 
 import nce
 import numpy as np
-from neuralhome import LATER, Broken, Resident
+from neuralhome import LATER, Broken, Held, Resident
 
-from . import held, people
+from . import people
 
 FAR = 50.0  # metres: nothing in a home is further away
 HARDEST = 900.0  # newtons
 SLOWEST, FASTEST = 0.25, 3.0  # times the usual speed of a movement
 READY = "../NeuralMotion/motions"  # seen from the studio; what was made to measure lies in the studio's own `moves`
 STUMBLES, QUIET = 2.5, 0.3  # seconds, and metres a second
-FREE = 1.8  # metres of floor that somebody needs who is pushed
-SEES = 4.5  # metres: so close a visitor is looked at
 HURRY = 6  # so many times faster than in life do they get warm and sweat: nobody watches somebody jump for eight minutes
 LOOKS = 3  # colour and sweat are told in every so many moments
 EFFORT = 4  # how hard the joints work changes slowly: it is looked at in every so many moments
@@ -64,11 +62,11 @@ class World:
         self.c = nce.load(character, prepared=kept or False) if isinstance(character, (bytes, bytearray, memoryview)) else character
         self.out, self.files, self.asked = [], {}, set()
         self.engine = nce.Engine(self.c, effort_every=EFFORT)
+        self.held = Held(home, self.c)
         self.life = Life and Life(self.engine)
         if self.life:
             self.life.blood.pace = HURRY
         self.time, self.dt, self.told, self.took = 0.0, 1 / 30, None, None
-        self.visitor, self.glance, self.meets = None, 0.0, True
         self.moments = 0
         self.stumbling = 0.0
         self.parts = {}
@@ -167,24 +165,13 @@ class World:
         """way: a direction, or a list of them: then it goes where the floor is free"""
         ways = m.get("way")
         many = isinstance(ways, list) and ways and isinstance(ways[0], list)
-        way = self.freest([place(dict(way=w), "way") for w in ways[:8]]) if many else place(m, "way")
+        way = self.who.freest([place(dict(way=w), "way") for w in ways[:8]]) if many else place(m, "way")
         force = number(m, "force", 0, HARDEST)
         if np.linalg.norm(way) < 1e-6:
             raise Wrong("a push needs a direction")
         self.who.touched()
         self.who.surround()
         self.engine.push(self.bone(m), place(m) - [0, self.who.lift, 0], way / np.linalg.norm(way) * force)
-
-    def freest(self, ways):
-        """the direction in which the most floor is free, as far as somebody needs it who falls; of several alike the first"""
-        x, z, _ = self.engine.place_and_heading
-        at = self.flat.near((x, z))
-
-        def free(way):
-            u = way[[0, 2]] / max(np.hypot(way[0], way[2]), 1e-6)
-            return next((d for d in np.arange(FREE, 0, -0.1) if self.flat.roomy(at, at + d * u) > 0), 0.0)
-
-        return max(ways, key=free)
 
     def do_touch(self, m):
         self.who.touched()
@@ -224,7 +211,7 @@ class World:
 
     def do_look(self, m):
         """where the visitor is, or None: too far away to be seen"""
-        self.visitor = None if m.get("at") is None else place(m)
+        self.who.visitor = None if m.get("at") is None else place(m)
 
     def do_place(self, m):
         """to the beginning, when something is stuck"""
@@ -269,17 +256,6 @@ class World:
                 return people.backwards(m) if file.startswith(READY) and w.get("reverse") else m
         return None
 
-    def gaze(self):
-        """now and then it looks at the visitor, more often when it has nothing else to do"""
-        self.glance -= self.dt
-        if self.glance <= 0:
-            busy = getattr(self.who.errand, "phase", None) not in ("go", None)
-            self.meets = self.who.day.dice.random() < (0.25 if busy else 0.7)
-            self.glance = self.who.day.dice.uniform(2, 6)
-        x, z, _ = self.engine.place_and_heading
-        near = self.visitor is not None and not self.who.asleep and math.hypot(self.visitor[0] - x, self.visitor[2] - z) < SEES
-        self.engine.look(self.visitor if near and self.meets else None)
-
     # ---- a moment ----
     def step(self, dt):
         """dt: seconds, best 1/60 to 1/30"""
@@ -292,7 +268,6 @@ class World:
         if self.life:
             self.life.asleep = self.who.asleep
         self.stumble(dt)
-        self.gaze()
         e.step(dt)
         now = dict(state=e.state, movement=e.now.motion.name if e.now else None)
         if e.events or now != self.told:
@@ -316,17 +291,16 @@ class World:
 
     def pose(self):
         """how the bones lie now: bones x 12 numbers that carry the points of the file into the room, and 12 more for what it holds"""
-        e, holds = self.engine, self.who.errand.holds if self.who.errand else None
-        M = np.array(e.matrices, np.float32)
+        turns, places, shown = self.held.step(self.dt, *self.who.holding, self.engine.turns, self.engine.places)
+        M = np.array(self.c.matrices(turns, places), np.float32)
         head = dict(t="pose", time=round(self.time, 4))
         if self.life and self.moments % LOOKS == 0:
             head |= self.life.tell()  # breath, and colour and sweat of the skin
         elif self.life:
             head["air"] = round(self.life.litres, 4)
-        if holds:
-            H = held.matrix(self.c, e.turns, e.places, holds, self.flat.things.get(holds))
-            M = np.concatenate((M, H[None].astype(np.float32)))
-            head["holds"] = holds
+        if shown:
+            M = np.concatenate((M, shown["matrix"][None].astype(np.float32)))
+            head |= dict(holds=shown["name"], open=shown["open"])
         M[:, 1, 3] += self.who.lift
         self.out.append((head, M.astype("<f4").tobytes()))
 

@@ -35,9 +35,10 @@ python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHo
 - [x] Soft parts hang and swing, softer or firmer as you like; chest and belly grow with every breath, which gets faster and deeper with effort. For Alex and Sam; a file of your own only breathes with chest and shoulders
 - [x] Online as a page, with one command on your own computer, and without a connection from the second visit on
 - [x] Whoever works hard breathes faster and the heart beats faster. Alex and Sam also get red, sweat after a minute or two (six times sooner than in life), and calm down again. Redness, sweat, water and cold can be added by hand
-- [ ] Muscles that tighten under the skin, from NeuralBody
+- [x] What they use lies in the hand, with the fingers closed round it: a cup, a book that is open while they read, the broom in both hands
+- [x] The shower, the taps and the bath wet skin, hair and suit, a towel dries them, and the bath rises when somebody gets in
+- [x] Muscles tighten under the skin where a movement needs them, as long as the device has time for it
 - [ ] Clothes: NeuralCloth moves them with PyTorch, which does not run in a browser. A version for WebGPU is being written
-- [ ] Water of the shower and the bath that wets skin and hair
 
 ## How it is made
 
@@ -78,7 +79,7 @@ As every part is loaded live, the first question when something looks wrong is w
 - The first visit is a large download. The flat and Alex can be seen before all of it is there.
 - When Alex is pushed around, a slow processor cannot keep up; then everything goes a little slower instead of jerking.
 - Soft parts do not feel hands, seats or beds yet, they only hang and swing.
-- A hand can still pass through the body or a thing in some movements, and carried things do not always lie well in the hand.
+- A hand can still pass through the body or a thing in some movements.
 - The suit is part of the characters and always stays on.
 
 ## The Neural series

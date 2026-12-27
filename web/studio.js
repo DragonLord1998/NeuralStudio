@@ -76,8 +76,17 @@ class Studio {
       start: ({ step }) => (this.waking = step),
       hello: (m) => this.hello(m),
       news: (n) => this.news(n),
-      moment: ({ time, numbers, air, values }) =>
-        this.person?.flesh?.moment({ time, bones: numbers.subarray(0, 12 * this.person.count), air, values: values && this.added(values) }),
+      moment: ({ time, numbers, air, values, helps }) => {
+        const { person, home } = this;
+        person?.flesh?.moment({
+          time,
+          bones: numbers.subarray(0, 12 * person.count),
+          air,
+          helps,
+          values: values && this.added(values),
+          water: home?.water(),
+        });
+      },
       refused: (m) => this.refused(m),
       stopped: (m) => {
         console.error(m.whole || m.text || m);
@@ -206,8 +215,9 @@ class Studio {
         flesh = await createFlesh({ character: file, points, normals, faces, names: person.names, softness: times(this.set.soft) });
       if (this.person !== person) return flesh.end();
       person.flesh = flesh;
-      const { modules } = await about('NeuralBody'); // what its worker has loaded, until NeuralBody says it by itself
-      this.more = [file, ...['js/flesh_worker.js', ...Object.values(modules)].map((f) => at('NeuralBody', f))];
+      const { modules, files } = await about('NeuralBody'), // what its worker has loaded
+        used = new Set([...Object.values(modules), ...(files?.worker || ['js/flesh_worker.js'])]);
+      this.more = [file, ...[...used].map((f) => at('NeuralBody', f))];
       if (this.stand && !this.world.shown) flesh.moment({ time: -1, bones: this.stand }); // before the first moment of the world
       if (this.shown === 'body') this.refresh();
     } catch (e) {
@@ -283,7 +293,7 @@ class Studio {
       const n = 12 * person.count,
         holds = world.awake ? world.holds : null;
       if (this.held && this.held !== holds) home.carry(this.held, null);
-      if (holds) home.carry(holds, Array.from(now.subarray(n, n + 12)));
+      if (holds) home.carry(holds, now.subarray(n, n + 12), world.open);
       this.held = holds;
     }
     scene.draw(dt);

@@ -55,7 +55,7 @@ News are pairs of a dict with `t` and bytes or `None`:
 | `t` | |
 |---|---|
 | `hello` | names of the bones, roles, height, weight, movements |
-| `pose` | with bytes: J x 12 numbers (float32, three rows of 3 x 4 for each bone, from the points of the file to the room). If it `holds` something, 12 more: where that is. `air`: litres in the lungs. In every third one also `values`: `blood`, `sweat`, `wet` and `cold` for 37 zones of the skin |
+| `pose` | with bytes: J x 12 numbers (float32, three rows of 3 x 4 for each bone, from the points of the file to the room). If it `holds` something, 12 more: where that is, and `open` if it is a book that is read or a towel in use. `air`: litres in the lungs. In every third one also `values`: `blood`, `sweat`, `wet` and `cold` for 37 zones of the skin |
 | `breath` | once a second: breaths a minute, litres, and heartbeats a minute |
 | `state`, `doing` | what the engine is at, and what the errand is at: `go`, `in`, `loop`, `out`, `once`, `play` or nothing |
 | `act`, `part` | a thing is used (`home.phase`), or one part of it moves (`home.set`) |
@@ -76,7 +76,7 @@ News are pairs of a dict with `t` and bytes or `None`:
 
 A swipe over the figure is a `push`; how strong follows from the speed of the finger in pixels a second, by the clock of the finger (`web/touch.js`), as a slow page hears of it late. The sheet "Movement" has the same as three buttons.
 
-- `push` takes one `way` or a list of them. The buttons send three, away from the eye and to both sides, and the world takes the one with the most free floor (`World.freest`), so that nobody is thrown into the sideboard when there is room beside it.
+- `push` takes one `way` or a list of them. The buttons send three, away from the eye and to both sides, and the world takes the one with the most free floor (`Resident.freest`), so that nobody is thrown into the sideboard when there is room beside it.
 - The engine plans the way up by itself, in small pieces while somebody lies there: two seconds at least, 3.2 at most, after they have come to rest.
 - Walls and furniture come to the engine as boxes, before every push and while somebody walks (`Resident.surround`). It keeps to what is near by itself, and whoever falls onto a sofa or a table slides down.
 - Pushed against furniture somebody could step and be pushed back by it for half a minute. After 2.5 s of that the first quiet moment with both feet on the floor counts as balance (`World.stumble`), and the `Resident` leads out of whatever they stand in.
@@ -108,18 +108,19 @@ home.drawClear(pass); // glass and water
 ```
 
 - `character.cast` goes into the `casters` of the home as it is.
-- `light = { to, colour, around }` comes from `home.lightAt(place)`; `to` is a direction towards the light, not a place.
+- `light = { to, colour, around }` comes from `home.lightOn(place, dt)`; `to` is a direction towards the light, not a place.
 - `home.phase(thing, what, 'in' | 'loop' | 'out' | 'once')` moves what belongs to a use: the blanket opens and covers, a cushion comes under the head. The page calls it when the world says so.
 - `Eye` of NeuralHome is the camera: `eye.watch(thing, what, phase)` with the same words, `eye.step(dt, low)` in every picture; `low` while the engine says that somebody falls, lies on the floor or gets up.
 - What hair can lie on comes from `home.surfaces` and goes to `character.values({ boxes, floor })`, again whenever the home says `surfaces`.
 - `character.eyes({ closed: 1 })` closes the eyes and `blink: true` lets them blink. The studio closes them for as long as somebody sleeps: the world says `asleep` after four seconds in bed without a touch, and breathes nine times a minute then.
 - Being held counts more than an errand on its way: wherever one takes hold of somebody who walks, they come along by the nearer hand (`World.do_take`), and a press close beside them is enough (`Touch.meets`).
-- `home.carry(name, matrix)` shows what is held. `neuralstudio/held.py` works out the matrix from the hands.
+- What is in a hand: `Held` of NeuralHome gets the bones after everything else has moved them, closes the fingers and says where the thing is (`World.pose`). The page hands that to `home.carry(name, matrix, open)`.
+- Water: `home.water()` says what runs, what stands and what rubs, in the room; `flesh.moment({ water })` of NeuralBody works out how wet each point of the skin gets, and `character.values` shows it on skin, suit and hair.
 - `readCharacter` counts the bones as the skin of the file lists them, the engine by their place in the file. `character.order(names)` settles it once; `pose`, `places` and `pick` then count as the engine does.
 
 ## NeuralBody, under the skin
 
-`createFlesh` of NeuralBody makes a worker of its own, which lets soft parts hang and swing and the skin grow with the breath. The studio gives it each moment of the world and the breath (`Studio.soften`, `Person.pose`) and hands what `flesh.at(time)` says to `character.offset`. How soft, how deep the breath, and what a slow device leaves out are settled there.
+`createFlesh` of NeuralBody makes a worker of its own, which lets soft parts hang and swing, muscles tighten and the skin grow with the breath. The studio gives it each moment of the world and the breath (`Studio.soften`, `Person.pose`) and hands what `flesh.at(time)` says to `character.offset`. How soft, how deep the breath, and what a slow device leaves out are settled there.
 
 - Flesh follows the moments of the world, thirty a second, not the pictures. The picture is a little more than a moment behind the world, so the skin is there in time.
 - `Life(engine)` of `neuralbody.blood` drives breath, heartbeat, colour and sweat from one number, how hard the engine says the joints work. Warmth and sweat go six times faster than in life (`blood.pace`), the heart and the breath do not. It takes the place of the engine's own breath (`engine.soul.breathe`). Ten times a second the world sends what `life.tell()` says, for 37 zones of the skin; the page adds what the sliders say (`Studio.added`), `flesh.moment` spreads it over the points, and `flesh.at` gives it back for `character.values`.
@@ -136,9 +137,8 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 | A ready movement for whoever lies with the head to the other side | `World.load`, `people.mirrored` | NeuralMotion |
 | Movements made to measure, and the list of all movements | `tools/movements.py`, `tools/index.py` | NeuralMotion |
 
-What stays here, because it needs two parts at once: which movement is loaded for a wish of the home, what a hand holds and where, the direction of a push by the free floor, and starting Python from a kept memory.
+What stays here, because it needs two parts at once: which movement is loaded for a wish of the home, the direction of a push by the free floor, and starting Python from a kept memory.
 
 ## Not here yet
 
-- **Muscles.** `Body(character)` of NeuralBody works out how each muscle swells. It needs SciPy, and is not made for a page yet.
 - **NeuralCloth.** Cutting and sewing use NumPy and SciPy, the simulation PyTorch, which Pyodide does not have. A version for WebGPU is being written there.

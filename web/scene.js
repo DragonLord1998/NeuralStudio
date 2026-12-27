@@ -46,7 +46,6 @@ export class Scene {
     this.home = home;
     home.on('surfaces', () => this.furnish());
     this.furnish();
-    this.light = null;
     if (this.camera) this.camera.enter(home, this.aspect);
     else this.camera = new Eye(home, this.aspect);
     return home;
@@ -80,17 +79,6 @@ export class Scene {
     return this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
   }
 
-  // light at the place of the figure; it changes softly when a lamp goes on or somebody walks away from it
-  lightAt(p, dt) {
-    const now = this.home.lightAt(p),
-      k = this.light ? 1 - Math.exp(-dt * 6) : 1,
-      old = this.light || now,
-      mix = (a, b) => a.map((v, i) => v + (b[i] - v) * k),
-      to = mix(old.to, now.to),
-      l = Math.hypot(...to) || 1;
-    return (this.light = { to: to.map((v) => v / l), colour: mix(old.colour, now.colour), around: mix(old.around, now.around) });
-  }
-
   // does anything move that one would see: the eye, or somebody?
   moves(dt, view) {
     const { person } = this,
@@ -115,7 +103,7 @@ export class Scene {
     this.size();
     const encoder = device.createCommandEncoder(),
       time = performance.now() / 1000;
-    const light = there && this.lightAt([there[0], Math.max(0.5, there[1] + 0.2), there[2]], dt);
+    const light = there && home.lightOn([there[0], Math.max(0.5, there[1] + 0.2), there[2]], dt);
     home.prepare(encoder, { dt, view: v.matrix, casters: there ? [person.drawing.cast] : [], light });
     if (there)
       person.drawing.prepare(encoder, {
