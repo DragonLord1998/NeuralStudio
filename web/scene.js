@@ -4,8 +4,12 @@ import { Camera } from './camera.js';
 
 const SAMPLES = 4,
   DEPTH = 'depth24plus',
-  MOST = 2.6e6, // points of the picture, at most
-  LEAST = 0.5; // of the size it could have
+  MOST = { moving: 2.6e6, still: 6e6 }, // points of the picture, at most
+  // The size of the picture for this device. Slow and quick: milliseconds of the graphics card for one picture. A still picture may take
+  // longer, because edges are looked at then and nothing can jerk.
+  PACE = { moving: { slow: 30, quick: 22, least: 0.5 }, still: { slow: 60, quick: 40, least: 0.6 } },
+  STILL = 0.12, // metres a second: slower than this counts as standing still
+  CALM = 0.35; // seconds of it until the picture is drawn in full
 
 export class Scene {
   static async create(canvas) {
@@ -30,7 +34,7 @@ export class Scene {
     this.home?.destroy();
     this.home = home;
     this.light = null;
-    this.camera.enter(home.plan);
+    this.camera.enter(home.plan, this.aspect);
     this.camera.leave(false);
     return home;
   }
@@ -40,7 +44,7 @@ export class Scene {
       k = Math.min(devicePixelRatio || 1, 2),
       wide = canvas.clientWidth * k,
       high = canvas.clientHeight * k,
-      less = Math.min(1, Math.sqrt(MOST / Math.max(1, wide * high))) * this.fit.scale,
+      less = Math.min(1, Math.sqrt(MOST[this.fit.mode] / Math.max(1, wide * high))) * this.fit.scale,
       w = Math.max(1, Math.round(wide * less)),
       h = Math.max(1, Math.round(high * less));
     if (this.colour && canvas.width === w && canvas.height === h) return;
@@ -68,13 +72,28 @@ export class Scene {
     return (this.light = { to: to.map((v) => v / l), colour: mix(old.colour, now.colour), around: mix(old.around, now.around) });
   }
 
+  // does anything move that one would see: the eye, or somebody?
+  moves(dt, view) {
+    const { person } = this,
+      now = [...view.eye, ...view.ahead.map((v) => v * 2)];
+    if (person?.numbers) for (const role of ['head', 'hand_l', 'hand_r', 'foot_l', 'foot_r']) now.push(...(person.joint(role) || []));
+    const was = this.was;
+    this.was = now;
+    if (!was || was.length !== now.length || dt <= 0) return true;
+    let most = 0;
+    for (let i = 0; i < now.length; i += 3) most = Math.max(most, Math.hypot(now[i] - was[i], now[i + 1] - was[i + 1], now[i + 2] - was[i + 2]));
+    this.calm = most / dt > STILL ? 0 : (this.calm || 0) + dt;
+    return this.calm < CALM;
+  }
+
   draw(dt) {
     const { home, person, camera, device } = this;
-    this.size();
     const there = person?.numbers && person.middle;
     camera.step(dt, there || null, there && this.stays ? person.front : null);
-    const v = (this.seen = camera.view(this.aspect)),
-      encoder = device.createCommandEncoder(),
+    const v = (this.seen = camera.view(this.aspect));
+    this.fit.mode = this.moves(dt, v) ? 'moving' : 'still';
+    this.size();
+    const encoder = device.createCommandEncoder(),
       time = performance.now() / 1000,
       cast = there && ((pass, { matrix }) => person.drawing.cast(pass, Float32Array.from(matrix)));
     home.outside = camera.outside ? camera.middle : null;
@@ -112,40 +131,49 @@ export class Scene {
   }
 }
 
-// Fewer points when the graphics card cannot keep up, more again when it can. It waits longer each time a larger picture turned out too slow.
+// Fewer points when the graphics card cannot keep up, more again when it can; learned apart for moving and for still pictures. It waits longer
+// each time a larger picture turned out too slow.
 class Fit {
   constructor() {
-    Object.assign(this, { scale: 1, busy: 8, late: [], pictures: 0, changed: 0, wait: 0, rest: 6000, timing: false });
+    const fresh = () => ({ scale: 1, busy: 8, late: [], pictures: 0, wait: 0, rest: 6000 });
+    Object.assign(this, { mode: 'moving', moving: fresh(), still: fresh(), pictures: 0, timing: false });
+  }
+
+  get scale() {
+    return this[this.mode].scale;
   }
 
   measure(device, dt) {
-    this.pictures++;
-    if (!this.timing && this.pictures % 3 === 0) {
+    const m = this[this.mode],
+      { slow, quick, least } = PACE[this.mode];
+    if (!this.timing && this.pictures++ % 3 === 0) {
       this.timing = true;
       const t = performance.now();
       device.queue.onSubmittedWorkDone().then(
         () => {
           this.timing = false;
           const d = performance.now() - t;
-          if (d < 250) this.busy += 0.3 * (d - this.busy);
+          if (d < 250) m.busy += 0.3 * (d - m.busy);
         },
         () => (this.timing = false),
       );
     }
-    this.late.push(dt > 0.024 && dt < 0.25 ? 1 : 0);
-    if (this.late.length > 30) this.late.shift();
-    if (this.pictures - this.changed < 18) return;
+    m.late.push(dt > 0.024 && dt < 0.25 ? 1 : 0);
+    if (m.late.length > 30) m.late.shift();
+    if (++m.pictures < 18) return; // since the last change
     const now = performance.now(),
-      missed = this.late.reduce((a, v) => a + v, 0);
-    let to = this.scale;
-    if ((missed > 5 && this.busy > 13) || this.busy > 30) {
-      to = Math.max(LEAST, this.scale * Math.max(0.7, Math.min(0.9, Math.sqrt(12 / this.busy))));
-      this.wait = now + this.rest;
-      this.rest = Math.min(40000, this.rest * 2);
-    } else if (this.scale < 1 && this.late.length > 29 && missed < 2 && this.busy < 22 && now > this.wait) to = Math.min(1, this.scale * 1.1);
-    if (to === this.scale) return;
-    this.scale = to;
-    this.changed = this.pictures;
-    this.late = [];
+      missed = m.late.reduce((a, v) => a + v, 0),
+      jerks = this.mode === 'moving' && missed > 5 && m.busy > 13,
+      smooth = this.mode === 'still' || (m.late.length > 29 && missed < 2);
+    let to = m.scale;
+    if (jerks || m.busy > slow) {
+      to = Math.max(least, m.scale * Math.max(0.7, Math.min(0.9, Math.sqrt((slow * 0.4) / m.busy))));
+      m.wait = now + m.rest;
+      m.rest = Math.min(40000, m.rest * 2);
+    } else if (m.scale < 1 && smooth && m.busy < quick && now > m.wait) to = Math.min(1, m.scale * 1.1);
+    if (to === m.scale) return;
+    m.scale = to;
+    m.pictures = 0;
+    m.late = [];
   }
 }

@@ -40,8 +40,9 @@ class Studio {
       speed: 1,
       blend: 0.8,
       search: '',
+      known: false,
     };
-    for (const k of ['who', 'home', 'light', 'live', 'iris', 'hair', 'loop', 'speed', 'blend'])
+    for (const k of ['who', 'home', 'light', 'live', 'iris', 'hair', 'loop', 'speed', 'blend', 'known'])
       if (typeof kept[k] === typeof this.set[k]) this.set[k] = kept[k];
     if (!(this.set.who in NAMES)) this.set.who = 'alex';
     if (!['flat', 'cabin'].includes(this.set.home)) this.set.home = 'flat';
@@ -81,13 +82,14 @@ class Studio {
     this.scene = await Scene.create($('view'));
     this.scene.device.lost.then((l) => l.reason !== 'destroyed' && sorry('The graphics card has stopped', 'Load the page again to go on.', true));
     this.scene.camera.left = () => this.refresh();
+    this.makeRoom();
+    this.scene.camera.up = this.scene.camera.upTo;
     this.touch = new Touch(this.scene, {
       say: (m) => this.send(m),
       thing: (hit, x, y) => this.choices(hit, x, y),
-      floor: (at) => this.world.say({ do: 'walk', at }),
+      floor: (at) => (this.learnt(), this.world.say({ do: 'walk', at })),
       away: () => this.shut(),
     });
-    await this.begin();
     let last = performance.now();
     const picture = (now) => {
       requestAnimationFrame(picture);
@@ -95,7 +97,12 @@ class Studio {
       last = now;
       if (this.home && !this.hold) this.draw(dt);
     };
-    requestAnimationFrame(picture);
+    requestAnimationFrame(picture); // the home is there before anybody is in it
+    await this.begin().catch((e) => {
+      if (!this.home) throw e;
+      console.error(e);
+      this.status(`${this.name} could not be shown: ${e.message}. The ${this.set.home} is open all the same.`, 'wrong');
+    });
   }
 
   // the home and whoever is at home, both at once; the world starts behind them
@@ -121,9 +128,9 @@ class Studio {
     }
     this.world.start({ name: who, file, home }); // only now: the picture comes first
     if (person) {
-      const { file: data, about } = await person;
+      const { file: data, about, shape } = await person;
       if (turn !== this.turn) return;
-      await this.show(data, about, turn);
+      await this.show(data, about, turn, shape);
       if (turn !== this.turn) return;
       if (!this.world.shown) this.stand = Float32Array.from(about.stand[home]);
     } else this.file = file;
@@ -144,12 +151,15 @@ class Studio {
       if (!r.ok) throw Error(`${path} could not be loaded (${r.status})`);
       return r;
     };
-    const [file, about] = await Promise.all([get(`people/${who}.glb`).then((r) => r.arrayBuffer()), get(`people/${who}.json`).then((r) => r.json())]);
-    return { file, about };
+    const data = (path) => get(path).then((r) => r.arrayBuffer()),
+      about = get(`people/${who}.json`).then((r) => r.json()),
+      shape = about.then((a) => (a.shape ? data(`people/${who}.shape`) : null));
+    const [file, a, s] = await Promise.all([data(`people/${who}.glb`), about, shape]);
+    return { file, about: a, shape: s };
   }
 
-  async show(file, about, turn) {
-    const person = await Person.create(this.scene.device, this.scene.options, file, about);
+  async show(file, about, turn, shape) {
+    const person = await Person.create(this.scene.device, this.scene.options, file, about, shape);
     if (turn !== this.turn) return person.destroy();
     this.person?.destroy();
     this.person = this.scene.person = person;
@@ -180,9 +190,19 @@ class Studio {
     navigator.serviceWorker?.controller || this.store();
   }
 
+  // the hint stays until somebody has done something here for the first time, and never comes back
   greet() {
+    if (this.set.known) return this.status('');
     const tap = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
-    this.status(`${tap} a thing, or take ${this.name} by the hand.`, '', 9);
+    this.status(`${tap} a thing, or take ${this.name} by the hand.`);
+    this.hint = true;
+  }
+
+  learnt() {
+    if (this.set.known) return;
+    this.set.known = true;
+    this.keep();
+    if (this.hint) this.status('');
   }
 
   refused({ text }) {
@@ -267,6 +287,7 @@ class Studio {
   // kind: '', 'busy' or 'wrong'; stop: with a button to end it; seconds: after that it goes away by itself
   status(text, kind = '', seconds = 0, stop = false) {
     clearTimeout(this.quiet);
+    this.hint = false;
     $('line').hidden = !text;
     $('line').className = kind;
     if ($('line-text').textContent !== text) $('line-text').textContent = text;
@@ -276,6 +297,7 @@ class Studio {
 
   send(m) {
     if (!this.world.awake && ['take', 'push', 'touch'].includes(m.do)) return;
+    if (['take', 'push'].includes(m.do)) this.learnt();
     this.world.say(m);
   }
 
@@ -325,6 +347,7 @@ class Studio {
 
   use(thing, what) {
     this.shut();
+    this.learnt();
     this.world.say({ do: 'use', thing, what });
     if (!this.world.awake) this.status(`${this.name} does it as soon as everything is ready.`, 'busy');
   }
@@ -442,7 +465,7 @@ class Studio {
     if (!camera) return;
     const wide = innerWidth > 700;
     camera.asideTo = this.shown && wide ? Math.min(0.42, 440 / innerWidth) : 0;
-    camera.upTo = this.shown && !wide ? 0.42 : 0.07;
+    camera.upTo = wide ? 0.07 : this.shown ? 0.27 : 0.16; // above the bar and the line, or above a sheet from below
   }
 
   // ---- the next visit ----
@@ -497,6 +520,7 @@ document.addEventListener('visibilitychange', () => studio.world?.rest(document.
 
 studio.open().catch((e) => {
   console.error(e);
+  studio.world?.rest(true);
   if (e.message === 'no webgpu')
     sorry(
       'This browser cannot show the studio',

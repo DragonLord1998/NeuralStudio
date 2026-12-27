@@ -28,6 +28,13 @@ const BY = {
   ],
   sam: ['Sam was made with MakeHuman (', 'CC0', 'https://creativecommons.org/publicdomain/zero/1.0/', ').'],
 };
+// a linear colour as the page writes it
+const hexOf = (c) =>
+  `#${Array.from(c, (v) =>
+    Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))
+      .toString(16)
+      .padStart(2, '0'),
+  ).join('')}`;
 const link = (text, href) => el('a', { textContent: text, href, target: '_blank', rel: 'noopener' });
 const times = (v) => `${v.toFixed(2).replace(/0$/, '')} ×`,
   seconds = (v) => `${v.toFixed(1)} s`;
@@ -37,7 +44,7 @@ export const SHEETS = {
     const { set, person } = studio,
       hair = person?.drawing.hair,
       own = el('input', { type: 'file', accept: '.glb,model/gltf-binary', hidden: true, onchange: () => own.files[0] && studio.bring(own.files[0]) }),
-      rest = hair?.own || '#3a2a20';
+      rest = person?.mesh.hair?.colour ? hexOf(person.mesh.hair.colour) : '#3a2a20';
     return [
       'Character',
       choice('Who is at home', [['alex', 'Alex'], ['sam', 'Sam'], ...(set.own ? [['own', set.own.label]] : [])], set.who, (who) => studio.meet(who)),

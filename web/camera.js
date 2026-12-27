@@ -2,6 +2,8 @@
 import { add, clamp, cross, norm, perspective } from './house/math.js';
 
 const HIGH = 0.38, // tangent of half the angle that the picture is high
+  FIGURE = 1.75, // metres: somebody of this height is seen whole at the start
+  FILLS = 0.7, // and this much of the picture is filled
   NEAREST = 0.55, // metres
   LEAVE = 6.5, // further away than this one is outside
   MODEL = [8, 30], // how far away outside
@@ -29,7 +31,7 @@ export class Camera {
   }
 
   // a home: its rooms, and the doors between them
-  enter(plan) {
+  enter(plan, aspect = 1) {
     this.rooms = plan.rooms.map((r) => r.box);
     this.gates = plan.openings
       .filter((o) => o.kind !== 'window')
@@ -48,7 +50,11 @@ export class Camera {
     this.best = null;
     const [x, z, turn] = plan.start;
     this.at = [x, 0.95, z];
+    this.whole = (h) => FIGURE / (2 * FILLS * h);
+    this.far = this.now = this.back = this.whole(this.high(aspect));
+    this.pitch = 0.06;
     this.yaw = turn + 0.45;
+    this.yaw = this.choose(turn);
   }
 
   // may the eye be here?
