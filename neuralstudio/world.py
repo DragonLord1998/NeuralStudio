@@ -35,7 +35,7 @@ EFFORT = 4  # how hard the joints work changes slowly: it is looked at in every 
 
 
 try:
-    from .lungs import Lungs
+    from neuralbody.breath import Lungs
 except ImportError:  # NeuralBody is not there: then somebody breathes as the engine has it
     Lungs = None
 
@@ -68,7 +68,7 @@ class World:
         self.c = nce.load(character, prepared=kept or False) if isinstance(character, (bytes, bytearray, memoryview)) else character
         self.out, self.files, self.asked = [], {}, set()
         self.engine = nce.Engine(self.c, effort_every=EFFORT)
-        self.lungs = Lungs and Lungs(self.engine, float(self.c.height))
+        self.lungs = Lungs and Lungs(self.engine)
         self.day, self.live, self.wait, self.evening = Day(seed), False, 0.0, False
         self.errand = self.after = None
         self.lift, self.lowering, self.within = 0.0, None, None  # the floor under its feet; the use of the bath that it stands in
@@ -441,7 +441,7 @@ class World:
             self.told = now
             self.tell(t="state", **now, events=[n for n, _ in e.events])
         if self.lungs and self.moments % 30 == 0:
-            self.tell(t="breath", rate=round(self.lungs.x[0], 1), litres=round(self.lungs.x[1] * self.lungs.quiet[1] * 1000, 2))
+            self.tell(t="breath", rate=round(self.lungs.pace[0], 1), litres=round(self.lungs.pace[1], 2))
         self.pose()
 
     def stumble(self, dt):
@@ -460,7 +460,7 @@ class World:
         """how the bones lie now: bones x 12 numbers that carry the points of the file into the room, and 12 more for what it holds"""
         e, holds = self.engine, self.errand.holds if self.errand else None
         M = np.array(e.matrices, np.float32)
-        head = dict(t="pose", time=round(self.time, 4), air=round(self.lungs.air, 4) if self.lungs else 0.0)
+        head = dict(t="pose", time=round(self.time, 4), air=round(self.lungs.litres, 4) if self.lungs else 0.0)
         if holds:
             H = held.matrix(self.c, e.turns, e.places, holds, self.flat.things.get(holds))
             M = np.concatenate((M, H[None].astype(np.float32)))

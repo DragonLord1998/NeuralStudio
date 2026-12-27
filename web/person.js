@@ -25,6 +25,7 @@ export class Person {
 
   // the file and the world may count the bones in another order
   know({ bones, roles }) {
+    this.names = bones;
     this.roles = roles;
     const at = new Map(bones.map((name, j) => [name, j]));
     const { lids } = this;
@@ -51,8 +52,8 @@ export class Person {
     this.own = m;
     this.skin = null;
     this.drawing.pose(m);
-    const skin = this.soft?.at(time, dt);
-    if (skin) this.drawing.offset((this.by = skin.by), skin.normals);
+    const skin = this.flesh?.at(time);
+    if (skin) this.drawing.offset((this.by = skin.offset), skin.normals);
   }
 
   // where a bone begins, in the room
@@ -139,7 +140,7 @@ export class Person {
   }
 
   destroy() {
-    this.soft?.end();
+    this.flesh?.end();
     this.drawing.destroy();
   }
 }

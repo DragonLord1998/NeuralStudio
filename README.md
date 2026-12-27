@@ -64,7 +64,6 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 
 ```
 python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense
-node tests/soft.mjs                     # flesh that is calm while standing and swings when shaken, and a breath that shows
 node tests/lids.mjs                     # eyes that close
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser

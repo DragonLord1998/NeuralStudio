@@ -13,11 +13,10 @@ Metres, seconds, radians, y up, the common pose and the roles of [formats.md](ht
  touch.js    fingers and keys              world.py       one character at home
  scene.js    one picture: home, person     errand.py      walk, use, get up again
  person.js   the skin of the .glb          day.py         what to do when left alone
- world.js    messages, bones in between    lungs.py       how fast and deep it breathes
- soft.js     skins in between              nce, neuralhome, neuralbody.breathing
+ world.js    messages, bones in between    nce, neuralhome, neuralbody.breath
 
-                                           second worker
-                                           soft_worker.js, under.js   soft parts and breath under the skin
+                                           second worker, of NeuralBody
+                                           flesh_worker.js   soft parts and breath under the skin
 ```
 
 ## Where the parts come from
@@ -32,9 +31,9 @@ const plan = await fetch(at('NeuralHome', 'home/flat.json'));
 
 - `browser.json` is asked for anew with every visit, and its `interface` is compared with the number the studio knows. If they differ, or a part is gone, the page says which one. Without NeuralShaders or NeuralCharacterEngine the flat can still be looked at, without NeuralBody there are no soft parts, without NeuralMotion no movements.
 - **A part goes online first, the studio that was built for it about ten minutes later.** So a part has to work with the studio that is online as well as with the next one. It may add names, but takes one away only after the studio online has stopped using it. `docs/tested-with.txt` says with which commit of each part a studio was tested, and `python -m neuralstudio.parts` compares that with the folders beside.
-- A worker must not wait for a part at its top level: what is said to it meanwhile is lost. It loads parts inside a function (`web/soft_worker.js`).
+- A worker must not wait for a part at its top level: what is said to it meanwhile is lost. It loads parts inside a function (`web/worker.js`).
 - `sw.js` keeps what was loaded for a visit without a connection. With one it asks for each file again, by its tag, so nobody gets an old part.
-- The Python of the engine, of NeuralHome and of NeuralBody is fetched as text when the page starts and put beside the studio's own; to compile it takes about 0.2 s. It has to lie there as `.py`: the engine compares its own files with the sum in `examples/<name>.prepared.json`, and works everything out anew when they differ. The start takes some seconds longer then.
+- The Python of the engine, of NeuralHome and of NeuralBody is fetched as text when the page starts and put beside the studio's own; compiling it took about 2 s on a busy laptop with two cores. It has to lie there as `.py`: the engine compares its own files with the sum in `examples/<name>.prepared.json`, and works everything out anew when they differ. The start takes some seconds longer then.
 - `<name>.prepared.json` of the engine also holds the names of the bones, their roles and the first pose. The page shows somebody with it before the world has begun, turned to where the plan of the home says (`standing` in `web/world.js`).
 - What the build still makes, until the parts have it: Python with a kept memory (`engine/`), what is worked out about the characters (`people/`), and the movements made to measure (`moves/`).
 
@@ -121,13 +120,10 @@ home.drawClear(pass); // glass and water
 
 ## NeuralBody, under the skin
 
-What NeuralBody has to find out about a body needs SciPy and seconds, so `tools/soft.py` does it while the site is built. `people/<name>.soft.gz` holds the file of `Tissue.save` (points 20 mm apart), the ways in which the skin moves with the breath, and what is needed to make flesh softer or firmer. `web/under.js` runs `js/tissue.js` with it in a worker of its own and gives the offset and the normals for `character.offset(by, normals)`; only the fifth of the points that can move is worked out anew.
+`createFlesh` of NeuralBody makes a worker of its own, which lets soft parts hang and swing and the skin grow with the breath. The studio gives it each moment of the world and the breath (`Studio.soften`, `Person.pose`) and hands what `flesh.at(time)` says to `character.offset`. How soft, how deep the breath, and what a slow device leaves out are settled there.
 
-- Flesh follows the moments of the world, thirty a second, not the pictures: bones that are blended between two moments go in straight lines with corners, and each corner would be a jolt. `web/soft.js` blends two skins the way `web/world.js` blends two poses. The picture is a little more than a moment behind the world, so the skin is there in time.
-- `js/tissue.js` has one firmness, the one of its file. `Under.firm` is `Tissue.tense` of the Python side: other numbers for each spring, from the same small network. No place gets more than 1.9 times softer than NeuralBody's table; it was trained up to 1.7.
-- Movements are less smooth than flesh would have them. A foot that is set down stops within one moment, and one of the ready movements has a jolt of 87 g in a leg. What pulls at a place is limited to 1.5 g, on the legs to 0.5 g.
-- A device that needs more than 18 ms for a moment gets the springs without the network.
-- `neuralstudio/lungs.py` asks `Breath` of NeuralBody how fast and deep somebody breathes, keeps the depth below 3.2 quiet breaths (shoulders would go up to the ears) and slows it down in sleep. It takes the place of the engine's own numbers (`engine.soul.air`), so chest, shoulders and skin breathe together. How hard somebody works is what the engine says of its joints.
+- Flesh follows the moments of the world, thirty a second, not the pictures. The picture is a little more than a moment behind the world, so the skin is there in time.
+- `Lungs` of `neuralbody.breath` takes the place of the engine's own numbers (`engine.soul.air`), so chest, shoulders and skin breathe together. How hard somebody works is what the engine says of its joints.
 
 ## Still done here, and whose it is
 
@@ -144,10 +140,8 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 | The arc of a door, and where to stand out of it | `measure.swings`, `measure.out_of_the_arc` | NeuralHome |
 | Eyelids | `web/lids.js` | NeuralShaders |
 | `casters` that take an ordinary array, and bones by their name | `web/scene.js`, `web/person.js` | NeuralShaders |
-| What is worked out about a character beforehand: how round and thick the skin is, the file for the soft parts | `tools/shape.mjs`, `tools/soft.py` | NeuralShaders, NeuralBody |
+| What is worked out about a character beforehand: how round and thick the skin is | `tools/shape.mjs` | NeuralShaders |
 | Movements made to measure, and the list of all movements | `tools/movements.py`, `tools/index.py`, `neuralstudio/measure.py` | NeuralMotion |
-| Flesh made softer or firmer, and a limit for jolts | `firm` and `Flesh` in `web/under.js` | NeuralBody |
-| A limit for the depth of a breath, and breathing in sleep | `web/under.js`, `neuralstudio/lungs.py` | NeuralBody |
 
 What stays here, because it needs two parts at once: the way round things (NeuralHome) that the engine walks along, doors that are opened on that way, movements made to measure for a seat, what a hand holds and where, the camera, the direction of a push by the free floor, blending skins between two moments in step with the bones, and starting Python from a kept memory.
 

@@ -101,7 +101,7 @@ export const SHEETS = {
     if (studio.breaths) breaths.put(studio.breaths);
     return [
       'Body',
-      person?.soft
+      person?.flesh
         ? slider(
             'Softness',
             { value: set.soft, text: (v) => (v < 0.2 ? 'Firm' : v < 0.4 ? 'Rather firm' : v <= 0.6 ? 'Medium' : v <= 0.8 ? 'Soft' : 'Very soft') },

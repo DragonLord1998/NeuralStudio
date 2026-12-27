@@ -2,10 +2,9 @@
 // fingers in touch.js, the sheets in sheets.js.
 import { el, sorry } from './controls.js';
 import { file, need } from './files.js';
-import { at } from './parts.js';
+import { about, at, load } from './parts.js';
 import { Scene } from './scene.js';
 import { SHEETS } from './sheets.js';
-import { Soft } from './soft.js';
 import { Touch } from './touch.js';
 import { World, standing } from './world.js';
 
@@ -78,7 +77,7 @@ class Studio {
       start: ({ step }) => (this.waking = step),
       hello: (m) => this.hello(m),
       news: (n) => this.news(n),
-      moment: ({ time, numbers, air }) => this.person?.soft?.moment(time, numbers.subarray(0, 12 * this.person.count), air),
+      moment: ({ time, numbers, air }) => this.person?.flesh?.moment({ time, bones: numbers.subarray(0, 12 * this.person.count), air }),
       refused: (m) => this.refused(m),
       stopped: (m) => {
         console.error(m.whole || m.text || m);
@@ -153,7 +152,6 @@ class Studio {
       if (turn !== this.turn) return;
       if (!this.world.shown) {
         this.stand = standing(about.pose, this.home.plan.start);
-        this.person.soft?.moment(-1, this.stand); // before the first moment of the world
       }
     } else this.file = file;
     if (!this.world.awake) this.status(`${this.name} is waking up. Look around meanwhile.`, 'busy');
@@ -202,23 +200,29 @@ class Studio {
     if (set.who !== 'own') this.soften(person, set.who);
   }
 
-  // Soft parts come a little after the picture: without them somebody can be seen just as well. What NeuralBody has to work out about a body
-  // needs SciPy and is made with the site, so somebody from a file of one's own has none
-  soften(person, who) {
-    person.soft = new Soft(who, person.mesh, times(this.set.soft), {
-      ready: ({ files }) => {
-        this.more = files;
-        if (this.world.awake) navigator.serviceWorker?.controller || this.store(); // else that follows when the world is there
-        if (this.shown === 'body') this.refresh();
-      },
-      none: ({ text }) => (console.warn('without soft parts:', text), person.soft?.end(), (person.soft = null)),
-    });
+  // Soft parts come a little after the picture: without them somebody can be seen just as well. NeuralBody has worked them out beforehand for Alex
+  // and Sam, so somebody from a file of one's own has none
+  async soften(person, who) {
+    try {
+      const { createFlesh } = await load('NeuralBody', 'flesh'),
+        { points, normals, faces } = person.mesh,
+        file = at('NeuralBody', `flesh/${who}.flesh`),
+        flesh = await createFlesh({ character: file, points, normals, faces, names: person.names, softness: times(this.set.soft) });
+      if (this.person !== person) return flesh.end();
+      person.flesh = flesh;
+      const { modules } = await about('NeuralBody'); // what its worker has loaded, until NeuralBody says it by itself
+      this.more = [file, ...['js/flesh_worker.js', ...Object.values(modules)].map((f) => at('NeuralBody', f))];
+      if (this.stand && !this.world.shown) flesh.moment({ time: -1, bones: this.stand }); // before the first moment of the world
+      if (this.shown === 'body') this.refresh();
+    } catch (e) {
+      console.warn('without soft parts:', e.message);
+    }
   }
 
   // 0 firm to 1 soft; in the middle as NeuralBody has it for this body
   flesh(soft) {
     this.set.soft = soft;
-    this.person?.soft?.firm(times(soft));
+    if (this.person?.flesh) this.person.flesh.softness = times(soft);
     this.keep();
   }
 

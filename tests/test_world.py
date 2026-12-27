@@ -405,16 +405,16 @@ class Breath(unittest.TestCase):
         w = p.w
         w.live = False
         p.go(5)
-        calm = list(w.lungs.x)
+        calm = w.lungs.pace
         self.assertIn(round(calm[0]), range(9, 18))  # a minute
         w.say(dict(do="play", name="jump", loop=True))
         p.go(45)
-        tired = list(w.lungs.x)
+        tired = w.lungs.pace
         self.assertGreater(tired[0], 1.35 * calm[0])
         self.assertGreater(tired[1], 1.6 * calm[1])
         w.say(dict(do="stop"))
         p.go(100)
-        self.assertLess(w.lungs.x[0], 1.25 * calm[0])
+        self.assertLess(w.lungs.pace[0], 1.25 * calm[0])
         told = p.all("breath")
         self.assertGreater(max(n["rate"] for n in told), 1.35 * calm[0])
         self.assertTrue(all(0.3 < n["litres"] < 2 for n in told))
@@ -425,7 +425,7 @@ class Breath(unittest.TestCase):
         w.live = False
 
         def most(seconds):
-            air = [w.lungs.air for _ in range(int(seconds * 30)) if p.go(1 / 30) is not None]
+            air = [w.lungs.litres for _ in range(int(seconds * 30)) if p.go(1 / 30) is not None]
             self.assertGreaterEqual(min(air), 0)
             self.assertLess(max(abs(a - b) for a, b in zip(air, air[1:])), 0.08)  # litres in a thirtieth of a second
             return max(air)
@@ -471,10 +471,10 @@ class Bed(unittest.TestCase):
         self.assertTrue(p.go(6, lambda q: q.w.asleep))
 
         def breaths(seconds):
-            n, was = 0, w.engine.soul.phase
+            n, was = 0, w.lungs.phase
             for _ in range(int(seconds * 30)):
                 p.go(1 / 30)
-                n, was = n + (w.engine.soul.phase < was - 0.5), w.engine.soul.phase
+                n, was = n + (w.lungs.phase < was - 0.5), w.lungs.phase
             return n * 60 / seconds
 
         self.assertIn(round(breaths(40)), range(6, 12))  # in a minute

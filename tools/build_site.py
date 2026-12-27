@@ -8,7 +8,6 @@ The other repos of the series have to lie beside this one. Pyodide, NumPy and Mu
 with their known sums; what is fetched stays in build/fetched."""
 
 import argparse
-import gzip
 import hashlib
 import io
 import json
@@ -28,8 +27,6 @@ from neuralstudio import parts  # noqa: E402
 
 parts.python_parts()
 import index as movements  # noqa: E402
-import nce  # noqa: E402
-import soft  # noqa: E402
 
 BESIDE = parts.BESIDE
 # name: (address, sum as the package registry or Pyodide's own list gives it)
@@ -148,11 +145,10 @@ def engine(to, folder):
 
 
 def people(to):
-    """what is worked out about the characters beforehand; the page shows them, soft, before anybody could work that out there"""
+    """how round and thick the skin of the characters is: that takes some seconds in a page"""
     to.mkdir()
     for name in PEOPLE:
         file = BESIDE / f"NeuralCharacterEngine/examples/{name}.glb"
-        (to / f"{name}.soft.gz").write_bytes(gzip.compress(soft.file(nce.load(file)), 9, mtime=0))
         node("shape.mjs", BESIDE / "NeuralShaders/src", file, to / f"{name}.shape")
 
 

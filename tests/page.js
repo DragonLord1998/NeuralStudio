@@ -75,14 +75,14 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await look('start');
 
   // ---- under the skin ----
-  check('soft parts come by themselves', await until(() => studio.person.soft?.skins.length > 1, null, 20000));
+  check('soft parts come by themselves', await until(() => studio.person.by, null, 20000));
   await wait(2500);
   const hangs = await page.evaluate(async () => {
     const { person } = studio,
       reach = () => person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0),
       seen = [];
     for (let k = 0; k < 20; k++) (seen.push(reach()), await new Promise(requestAnimationFrame));
-    return { reach: 1000 * seen[0], quiver: 1000 * (Math.max(...seen) - Math.min(...seen)), ms: person.soft.ms };
+    return { reach: 1000 * seen[0], quiver: 1000 * (Math.max(...seen) - Math.min(...seen)), ms: person.flesh.ms };
   });
   check(
     'they hang a little and are calm while standing',
@@ -124,7 +124,7 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     // While the breath is held: the skin goes up with the chest, by nearly as much as softer parts hang lower. A slow device has springs alone,
     // which give less. In Node, with these two settings, Alex hangs 7.2 mm lower with the network and 3.3 mm with springs alone
     await page.getByLabel('Breath').fill('0');
-    const hang = () => page.evaluate(() => [1000 * studio.person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0), studio.person.soft.alone]);
+    const hang = () => page.evaluate(() => [1000 * studio.person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0), studio.person.flesh.springs]);
     let before, after;
     do {
       await page.getByLabel('Softness').fill('0.5');
@@ -147,7 +147,7 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 
   check(
     'what was worked out beforehand is used',
-    ['NeuralStudio/people/alex.shape', 'NeuralStudio/people/alex.soft.gz', 'NeuralCharacterEngine/examples/alex.prepared.json'].every((f) =>
+    ['NeuralStudio/people/alex.shape', 'NeuralBody/flesh/alex.flesh', 'NeuralCharacterEngine/examples/alex.prepared.json'].every((f) =>
       sent.files.includes(f),
     ),
   );
@@ -160,9 +160,9 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
         imports(path.posix.join(path.posix.dirname(file), next), seen);
       return seen;
     },
-    lists = await page.evaluate(() => [performance.getEntriesByType('resource').map((e) => e.name), studio.files || [], studio.more || []]),
+    lists = await page.evaluate(() => [performance.getEntriesByType('resource').map((e) => e.name), studio.files || []]),
     threads = lists.map((names) => new Set(names.map((name) => name.replace(address.replace('NeuralStudio/', ''), ''))));
-  ['worker', 'soft_worker'].forEach((name, k) => imports(`web/${name}.js`).forEach((f) => threads[k + 1].add(`NeuralStudio/${f}`)));
+  imports('web/worker.js').forEach((f) => threads[1].add(`NeuralStudio/${f}`));
   const times = (f) => sent.files.filter((other) => other === f).length,
     users = (f) => threads.filter((files) => files.has(f)).length,
     twice = [...new Set(sent.files)].filter((f) => times(f) > (f.endsWith('js') ? Math.max(1, users(f)) : 1));
@@ -234,21 +234,27 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await page.evaluate(() => studio.use('basin', 'wash'));
   await until(() => studio.state === 'walking');
   await wait(900);
-  // the place is measured and pressed in one go, so the world does not go on in between
-  const got = await page.evaluate(() => {
+  // As soon as they can be seen: behind a shelf nobody is taken hold of. The place is measured and pressed in one go, so the world does not go
+  // on in between
+  const pressed = await until(() => {
     const { scene, touch, person } = studio,
-      [x, y] = spot(person.joint('chest')),
-      way = (a, b) => scene.camera.constructor.ray(scene.seen, ...touch.where({ clientX: a, clientY: b }));
+      { camera, seen } = scene,
+      chest = person.joint('chest'),
+      [x, y] = spot(chest),
+      way = (a, b) => camera.constructor.ray(seen, ...touch.where({ clientX: a, clientY: b }));
     window.finger = (type, clientX, clientY) =>
       scene.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', clientX, clientY, buttons: 1, bubbles: true }));
+    if (camera.shows(seen.eye, [[chest, 1]], [...camera.boxes, ...camera.doors]) < 1) return false;
     for (let far = 4; far < 200; far += 2)
       for (const side of [-1, 1])
-        if (!person.pick(scene.seen.eye, way(x + side * far, y))) {
+        if (!person.pick(seen.eye, way(x + side * far, y))) {
           window.beside = [x + side * (far + 5), y];
           finger('pointerdown', ...beside);
-          return !!touch.grip;
+          window.met = !!touch.grip;
+          return true;
         }
   });
+  const got = pressed && (await page.evaluate(() => met));
   for (let i = 1; i <= 16; i++) await (page.evaluate((k) => finger('pointermove', beside[0] + 6 * k, beside[1] - 2 * k), i), wait(50));
   check('a press close beside somebody who walks', got && (await until(() => studio.state === 'led', null, 4000)), `${got} ${await line()}`);
   await page.evaluate(() => finger('pointerup', beside[0] + 96, beside[1] - 32));
@@ -286,15 +292,17 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await page.keyboard.press('Escape');
   let floor = 0;
   if (await until(() => studio.state === 'lying', null, 6000)) {
-    const down = Date.now();
+    // by the clock of the world, which goes slower than ours on a slow device
+    const now = () => page.evaluate(() => studio.world.shown),
+      down = await now();
     await wait(1500);
     const [x, y] = await page.evaluate(() => spot(studio.person.joint('hips')));
     check('whoever lies on the floor is in the picture', x > 60 && x < 1306 && y > 40 && y < 990, `${Math.round(x)},${Math.round(y)}`);
     await look('floor');
     await until(() => studio.state !== 'lying', null, 15000);
-    floor = (Date.now() - down) / 1000;
+    floor = (await now()) - down;
   }
-  check('up again', (await until(() => studio.state === 'standing', null, 40000)) && floor < 7, `${floor.toFixed(1)} s on the floor`);
+  check('up again', (await until(() => studio.state === 'standing', null, 40000)) && floor < 5, `${floor.toFixed(1)} s on the floor`);
   // the eye of NeuralHome promises: from above 0.9 m it does not go lower than that, once the first 0.4 s of a fall are over
   const [sight, first, low, many, why] = await page.evaluate(() => [
     falls.filter((f) => f[0]).length / falls.length,
