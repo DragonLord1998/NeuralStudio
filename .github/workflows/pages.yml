@@ -1,0 +1,67 @@
+# Builds the studio from the repos of the series and puts it online as a GitHub Page: on every push to main, and by hand.
+name: Page
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: page
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: NeuralStudio
+          persist-credentials: false
+      - name: The other parts of the series
+        run: |
+          for part in NeuralCharacterEngine NeuralBody NeuralShaders NeuralMotion NeuralCloth NeuralHome; do
+            git clone --quiet --depth 1 "https://github.com/DragonLord1998/$part"
+            echo "$part $(git -C "$part" rev-parse HEAD)"
+          done
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.4.6 scipy==1.18.0 mujoco==4.2.0
+      # Making the movements to measure takes most of the time, so they are kept until a rule, a character or a plan changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: NeuralStudio/build/moves
+          key: moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/nce/*.py', 'NeuralCharacterEngine/examples/*.glb', 'NeuralHome/home/*.json', 'NeuralStudio/tools/movements.py', 'NeuralStudio/neuralstudio/measure.py') }}
+      - name: Movements to measure
+        working-directory: NeuralStudio
+        run: |
+          for who in alex sam; do
+            python tools/movements.py "../NeuralCharacterEngine/examples/$who.glb" ../NeuralHome/home/flat.json ../NeuralHome/home/cabin.json "build/moves/$who" --processes "$(nproc)"
+          done
+        env:
+          OMP_NUM_THREADS: 1
+          OPENBLAS_NUM_THREADS: 1
+      - name: Build
+        working-directory: NeuralStudio
+        run: python tools/build_site.py --moves build/moves --to site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: NeuralStudio/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
