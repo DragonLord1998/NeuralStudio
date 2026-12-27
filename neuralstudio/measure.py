@@ -5,6 +5,7 @@ import hashlib
 import math
 
 TAKE = "lamp_touch"  # with this movement one takes something that stands about, and puts it back
+ASIDE = 0.24  # metres between somebody and the arc of a door
 LOW = 0.45  # metres: what lies lower is picked up
 
 
@@ -39,6 +40,35 @@ def of_use(u):
         ("main", wanted(u["clip"], u["stand"], u.get("seat0") or u.get("seat"), None if u.get("fetch") else u.get("touch"), u.get("lie", False)))
     )
     return out
+
+
+def swings(thing, at):
+    """(place of the hinge, how wide the door is) if the door opens towards this place, (x, z), else None"""
+    leaf = next((p for p in thing["parts"] if p["id"] == "leaf" and p["kind"] == "hinge"), None)
+    if not leaf:
+        return None
+    (px, _, pz), (x, _, z) = leaf["pivot"], thing["at"]
+    dx, dz = x - px, z - pz
+    dx, dz = (math.copysign(1, dx), 0.0) if abs(dx) > abs(dz) else (0.0, math.copysign(1, dz))
+    a = leaf["to"]
+    ox, oz = dx * math.cos(a) + dz * math.sin(a), dz * math.cos(a) - dx * math.sin(a)  # where the open door points to
+    return ((px, pz), thing["size"][0]) if ox * (at[0] - px) + oz * (at[1] - pz) > 0.1 else None
+
+
+def out_of_the_arc(at, thing, free):
+    """The closest place next to the arc of a door, for somebody at (x, z) in front of whom it opens; None if it opens to the other side.
+    free: may one stand at (x, z)?"""
+    door = swings(thing, at)
+    if not door:
+        return None
+    (px, pz), wide = door
+    there = []
+    for k in range(24):
+        for far in (wide + ASIDE, wide + ASIDE + 0.2):
+            p = px + far * math.sin(k * math.pi / 12), pz + far * math.cos(k * math.pi / 12)
+            if swings(thing, p) and free(p):
+                there.append((math.hypot(p[0] - at[0], p[1] - at[1]), *p))
+    return min(there)[1:] if there else None
 
 
 def file_name(w):

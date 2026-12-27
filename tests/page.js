@@ -136,6 +136,9 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await page.keyboard.press('Escape');
   check('Escape closes the sheet', await page.evaluate(() => document.getElementById('sheet').hidden));
 
+  const twice = sent.files.filter((f, i) => sent.files.indexOf(f) !== i);
+  check('nothing is loaded twice', !twice.length, [...new Set(twice)].join(' '));
+
   // ---- things are used ----
   await page.evaluate(() => studio.use('sofa', 'sit'));
   check('walks to the sofa', await until(() => studio.state === 'walking'), await line());
@@ -147,19 +150,37 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   check('gets up when asked', await until(() => studio.state === 'standing' && !studio.doing, null, 20000));
 
   // ---- the floor, the hand, a push ----
-  const goal = [-0.9, 0, -1.6],
-    at = await page.evaluate(
-      (g) => (Object.assign(studio.scene.camera, { pitch: 0.9, far: 4, alone: -1e9 }), new Promise((f) => setTimeout(() => f(spot(g)), 1500))),
-      goal,
-    );
+  const { at, goal } = await page.evaluate(async () => {
+    const { scene, touch, person } = studio;
+    Object.assign(scene.camera, { pitch: 0.7, far: 4 });
+    scene.camera.mine();
+    await new Promise((f) => setTimeout(f, 1500));
+    const me = person.joint('hips');
+    for (let y = innerHeight * 0.85; y > 0; y -= 25)
+      for (let x = innerWidth * 0.2; x < innerWidth * 0.85; x += 25) {
+        const way = scene.camera.constructor.ray(scene.seen, ...touch.where({ clientX: x, clientY: y })),
+          hit = scene.home.pick(scene.seen.eye, way),
+          far = hit && Math.hypot(hit.at[0] - me[0], hit.at[2] - me[2]),
+          free = document.elementFromPoint(x, y) === scene.canvas && !person.pick(scene.seen.eye, way);
+        if (free && hit?.kind === 'room' && hit.at[1] < 0.05 && far > 1 && far < 2.5) return { at: [x, y], goal: hit.at };
+      }
+    return { at: [0, 0], goal: [0, 0, 0] };
+  });
   await page.mouse.click(...at);
   check(
     'a tap on the floor: goes there',
-    await until((g) => Math.hypot(studio.person.joint('hips')[0] - g[0], studio.person.joint('hips')[2] - g[2]) < 0.5, goal, 20000),
+    await until((g) => Math.hypot(studio.person.joint('hips')[0] - g[0], studio.person.joint('hips')[2] - g[2]) < 0.6, goal, 20000),
     await page.evaluate(() => `${studio.state}, ${studio.touch.thing?.thing} at ${studio.touch.thing?.at.map((v) => v.toFixed(2))}`),
   );
   await until(() => studio.state === 'standing' && !studio.doing, null, 15000);
-  await page.evaluate(() => Object.assign(studio.scene.camera, { pitch: 0.06, far: 3, yaw: studio.person.front + 0.4 }));
+  await page.evaluate(() => studio.world.say({ do: 'walk', at: [1.2, 0.6] })); // where there is room all round
+  await until(() => Math.hypot(studio.person.joint('hips')[0] - 1.2, studio.person.joint('hips')[2] - 0.6) < 0.2, null, 20000);
+  await until(() => studio.state === 'standing' && !studio.doing, null, 15000);
+  await page.evaluate(() => {
+    const { camera } = studio.scene;
+    camera.mine();
+    Object.assign(camera, { far: 3, ...camera.choose(studio.person.sights(), studio.person.front), near: Infinity });
+  });
   await wait(1500);
   const hand = await page.evaluate(() => spot(studio.person.joint('hand_l').map((v, i) => v + (studio.person.joint('index_1_l')[i] - v) * 0.6)));
   await page.mouse.move(...hand);

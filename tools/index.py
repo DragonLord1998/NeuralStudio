@@ -15,6 +15,10 @@ from neuralstudio import parts  # noqa: E402
 parts.python_parts()
 
 
+# What NeuralMotion takes instead does not fit here: beside the bed one would hop on the floor, or sit down on nothing
+FAR_OFF = {"bed_jump", "bed_bounce"}
+
+
 def write(folder):
     """copies the ready movements of NeuralMotion into the folder and writes index.json"""
     library = importlib.import_module("neuralmotion.library")
@@ -29,7 +33,7 @@ def write(folder):
     made = {p.name: sorted(q.name for q in p.glob("*.motion.json")) for p in sorted(folder.iterdir()) if p.is_dir() and p.name != "ready"}
     if not ready:
         raise SystemExit("There are no ready movements in NeuralMotion/motions")
-    index = dict(ready=ready, like={k: v for k, v in library.LIKE.items() if v in ready}, made=made)
+    index = dict(ready=ready, like={k: v for k, v in library.LIKE.items() if v in ready and k not in FAR_OFF}, made=made)
     (folder / "index.json").write_text(json.dumps(index, separators=(",", ":")), encoding="utf-8")
     return index
 
@@ -38,7 +42,7 @@ def holes(index, homes):
     """what the plans of these homes ask for and nobody can do: {name of the movement: a thing that needs it}"""
     from neuralstudio import measure
 
-    known = {*index["ready"], *index["like"]}
+    known = {*index["ready"], *index["like"], *FAR_OFF}
     return {w["clip"]: t["name"] for h in homes for t in h["things"] for u in t["uses"] for _, w in measure.of_use(u) if w["clip"] not in known}
 
 

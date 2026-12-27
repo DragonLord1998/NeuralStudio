@@ -44,14 +44,20 @@ News are pairs of a dict with `t` and bytes or `None`:
 
 - `boxes` takes seven numbers a row. `Flat.boxes()` gives eight, the last is a rounding that the engine does not know; the studio leaves it out.
 - `engine.walk` goes in straight lines and stops at a box. The way round things comes from `Flat.way`, and along such a way the studio gives no boxes at all.
-- `Flat.way` takes every door as open, so somebody has to open it: the errand does, 1.5 m ahead.
+- `Flat.way` takes every door as open, so somebody has to open it: the errand does, 1.5 m ahead. One that swings towards whoever comes opens sooner, and whoever stands in its arc steps back first (`measure.swings`, `Errand.make_room`). The front door is used from inside its arc: with the hand on it, it only moves a little, and the rest of the way when nobody is in between.
 - While sitting down on a chair that is then drawn to the table the studio moves `engine.spot` together with the chair. The engine has no function for that.
 - MuJoCo's Python package does not run in Pyodide. `web/python/mujoco.py` and `web/physics.js` offer the functions that the engine uses and pass them on to `@mujoco/mujoco`. The two WebAssembly modules have separate memories, so arrays are copied before and after each call.
 - `web/python/scipy` holds the five functions of SciPy that the engine needs; the package itself is a download of 14 MB. `web/python/quick.py` replaces a few slow functions. `tests/engine.mjs` compares all three with the originals.
 
+### A quick start
+
+Python reads and compiles its library each time it starts: eight seconds on a slow laptop. `tools/freeze.mjs` does that once, when the site is built. It starts Pyodide, imports whatever the world needs, and keeps the memory in `engine/pyodide/start.bin.gz` (`_makeSnapshot` and `_loadSnapshot` of Pyodide, which are not part of its promises, so its version is fixed). The library then only holds what is not in that memory, and numpy and the world come compiled, in `engine/python.zip`. In the end a Python is started from these files, and somebody walks, sits, falls and gets up in it; if that fails, nothing is built.
+
+`people.prepared` keeps what the engine finds out about a body from its skin, in `people/<name>.body`.
+
 ## NeuralMotion, when the site is built
 
-A seat has a height and a tap a place, so `tools/movements.py` makes a movement for each character and each use of each home. `neuralstudio/measure.py` says from where the thing is seen and names the file. Where one is missing, the ready movement of that name is played.
+A seat has a height and a tap a place, so `tools/movements.py` makes a movement for each character and each use of each home. `neuralstudio/measure.py` says from where the thing is seen and names the file. Where one is missing, the ready movement of that name is played: it begins a little beside, so that it ends on the seat (`Errand.fitting`), and is mirrored where the pillow lies on the right, because they all lie down with the head to the left.
 
 `from neuralmotion import library` gives a function, not the module of that name; the tools import `neuralmotion.library` by its full name.
 
@@ -73,6 +79,9 @@ home.drawClear(pass); // glass and water
 - The two do not agree about `casters`. NeuralHome calls `(pass, { matrix, format, size })` with an ordinary array, NeuralShaders calls `(pass, matrix)` and wants a `Float32Array`. The studio translates.
 - `light = { to, colour, around }` comes from `home.lightAt(place)`; `to` is a direction towards the light, not a place.
 - `home.phase(thing, what, 'in' | 'loop' | 'out' | 'once')` moves what belongs to a use. The page calls it when the world says so.
+- A blanket of NeuralHome folds back over the foot of the bed, where the legs of whoever gets in come to lie, and it lies on everybody who is above the mattress, also while they climb in. `web/bed.js` turns it back to the far side instead, covers somebody up to the chest once they lie, and leaves their arms on top. On a narrow bed one lies on the blanket.
+- Loose cushions stand on the sofa where the head of somebody who lies there would be; `web/cushion.js` lays one flat under it for that time. The cushions of the large bed belong to its mesh and cannot be moved, so whoever sleeps there lies 12 cm further down (`Errand.fitting`).
+- `camera.js` looks for a place in the same room from which nothing stands before head, middle and feet. It knows the boxes of the plan and doors that stand open, not the leaves of plants or what somebody holds. Whoever turns the view by hand keeps it until something new begins.
 - `home.carry(name, matrix)` shows what is held. `neuralstudio/held.py` works out the matrix from the hands.
 - `readCharacter` counts the bones as the skin of the file lists them, the engine by their place in the file. `person.js` finds them by name.
 - `NeuralCharacterEngine` copies points that several materials share; the page does not. `people.once` puts them together again, so that both count the points alike.

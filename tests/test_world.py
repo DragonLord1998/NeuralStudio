@@ -249,6 +249,77 @@ class Messages(unittest.TestCase):
         self.assertLess(np.abs(p.hips).max(), 8)
 
 
+class Doors(unittest.TestCase):
+    """a leaf that swings never goes through whoever is there"""
+
+    def room(self, p, door, seconds, until=None):
+        """time passes; gives the least distance between the middle of the body and the leaf, which moves as the page moves it"""
+        t = p.w.flat.things[door]
+        leaf = next(q for q in t["parts"] if q["id"] == "leaf")
+        px, _, pz = leaf["pivot"]
+        dx, dz = (np.sign(np.round(v, 1)) for v in (t["at"][0] - px, t["at"][2] - pz))
+        dx, dz = (dx, 0) if abs(t["at"][0] - px) > abs(t["at"][2] - pz) else (0, dz)
+        self.at, least, seen = getattr(self, "at", 0.0), 9.0, len(p.news)
+        end, speed = self.at, 0.0
+        for _ in range(round(seconds * 30)):
+            done = p.go(1 / 30, until)
+            for n in p.news[seen:]:
+                if n["t"] == "part" and n["thing"] == door:
+                    end, speed = n["to"], abs(n["to"] - self.at) / n["seconds"]
+            seen = len(p.news)
+            self.at += np.clip(end - self.at, -speed / 30, speed / 30)
+            a = leaf["to"] * self.at
+            way = t["size"][0] * np.array([dx * math.cos(a) + dz * math.sin(a), dz * math.cos(a) - dx * math.sin(a)])
+            d = np.array(p.place[:2]) - [px, pz]
+            least = min(least, np.linalg.norm(d - way * np.clip(d @ way / (way @ way), 0, 1)))
+            if done:
+                break
+        return least
+
+    def test_steps_aside(self):
+        """the front door opens inwards, over the place where one takes its handle"""
+        p = Page()
+        for what, end in (("open", 1.0), ("close", 0.0)):
+            p.w.say({"do": "use", "thing": "door_front", "what": what})
+            begun = p.time
+            self.assertGreater(self.room(p, "door_front", 60, lambda p: not p.w.errand and p.time > begun + 1), 0.2)
+            self.assertIsNone(p.w.errand)
+            self.assertEqual(p.w.parts["door_front", "leaf"], end)
+        self.assertFalse(p.all("note"))
+
+    def test_waits_for_a_door_that_opens_towards_it(self):
+        """out of the bathroom: that door swings in"""
+        for x in (-1.3, -2.2):
+            p, self.at = Page(), 0.0
+            p.w.engine.place(x, -3.1, 1.57)
+            p.w.say({"do": "walk", "at": [-0.2, -3.1]})
+            self.assertGreater(self.room(p, "door_bath", 20, lambda p: p.place[0] > -0.4), 0.2)
+            self.assertGreater(p.place[0], -0.41)
+
+
+class Bed(unittest.TestCase):
+    """the ready movements lie down with the head to the left, and were made for a bed that stands a little differently"""
+
+    def lies(self, what):
+        p = Page()
+        u = p.w.flat.use("bed", what)
+        p.w.say({"do": "use", "thing": "bed", "what": what})
+        self.assertTrue(p.go(60, p.phase("loop")))
+        p.go(1)
+        roles, places = p.w.c.roles, p.w.engine.places
+        x, _, z, a = u["seat"]
+        head, hips = places[roles["head"]], places[roles["hips"]]
+        self.assertLess(math.hypot(hips[0] - x, hips[2] - z), 0.2)
+        up = head - hips
+        self.assertGreater((up[0] * math.sin(a) + up[2] * math.cos(a)) / np.linalg.norm(up), 0.9)  # towards the pillow
+
+    def test_from_this_side(self):
+        self.lies("lie")
+
+    def test_from_the_other_side(self):
+        self.lies("lie_far")
+
+
 class Prepared(unittest.TestCase):
     def test_begins_as_without_preparation(self):
         c = people.load(EXAMPLES / "alex.glb")

@@ -23,6 +23,7 @@ FAR = 50.0  # metres: nothing in a home is further away
 HARDEST = 900.0  # newtons
 SLOWEST, FASTEST = 0.25, 3.0  # times the usual speed of a movement
 ALONE = 6.0  # seconds after the last touch until somebody who lives here goes on with the day
+STANDS = 1.5  # seconds until it steps out of something it was pushed into
 REACH = 2.2  # metres: furniture further away cannot be bumped into
 SEES = 4.5  # metres: so close a visitor is looked at
 
@@ -57,17 +58,20 @@ class World:
         self.engine = people.engine(self.c, kept)
         self.day, self.live, self.wait, self.evening = Day(seed), False, 0.0, False
         self.errand = self.after = None
-        self.lift, self.lowering = 0.0, None
+        self.lift, self.lowering, self.within = 0.0, None, None  # the floor under its feet; the use of the bath that it stands in
         self.time, self.dt, self.heard, self.told = 0.0, 1 / 30, [], None
-        self.alone, self.took = 0.0, None
+        self.alone, self.stood, self.took = 0.0, 0.0, None
         self.visitor, self.glance, self.meets = None, 0.0, True
         self.moments = 0
         self.parts = {}
         c = self.c
         self.arm = {j: s for s in "lr" for j in range(len(c.names)) if self.hangs_on(j, c.roles[f"forearm_{s}"])}
         self.engine.place(*home.start)
+        known = {*index["ready"], *index["like"]}
+        self.missing = {(u["thing"], u["do"]) for u in home.uses if u["clip"] not in known}  # nobody has made a movement for that yet
         self.tell(
             t="hello",
+            missing=sorted(self.missing),
             name=name,
             height=round(float(c.height), 3),
             weight=round(float(self.engine.weight), 1),
@@ -103,8 +107,8 @@ class World:
 
     def do_use(self, m):
         u = self.flat.use(str(m.get("thing")), str(m.get("what")))
-        if not u:
-            raise Wrong("there is no such thing here")
+        if not u or (u["thing"], u["do"]) in self.missing:
+            raise Wrong("that cannot be done here")
         self.alone = 0.0
         self.start(lambda: Errand(self, u))
 
@@ -172,13 +176,13 @@ class World:
         self.engine.touch(self.bone(m), place(m) - [0, self.lift, 0])
 
     def do_take(self, m):
-        """a hand is led, everything else is pulled"""
+        """A hand is led, everything else is pulled. A light pull ends nothing: whoever sits stays there and goes on"""
         b, at, e = self.bone(m), place(m) - [0, self.lift, 0], self.engine
         self.alone = 0.0
-        self.drop()
-        side = self.arm.get(b)
+        side, u = self.arm.get(b), self.errand and self.errand.sits and self.errand.use
         self.surround()
-        if side and not e.busy:
+        if side and not e.busy and not self.within and not (u and u.get("lie")):
+            self.drop()
             self.took = side, e.places[self.c.roles[f"hand_{side}"]] - at
             e.lead(side, at + self.took[1])
         else:
@@ -206,6 +210,7 @@ class World:
     def do_place(self, m):
         """to the beginning, when something is stuck"""
         self.drop()
+        self.lift, self.lowering, self.within = 0.0, None, None
         self.engine.place(*self.flat.start)
 
     # ---- files ----
@@ -247,7 +252,9 @@ class World:
             while file in self.asked:
                 yield
             if m := self.files.get(file):
-                return people.backwards(m) if w.get("reverse") and "/ready/" in file else m
+                if "/ready/" in file and w.get("head") == "right":  # they all lie down with the head to the left
+                    m = people.mirrored(m)
+                return people.backwards(m) if "/ready/" in file and w.get("reverse") else m
         return None
 
     # ---- errands ----
@@ -269,8 +276,6 @@ class World:
             now.run.close()
             if not quiet:
                 self.tell(t="doing", phase=None)
-            if self.lift and not isinstance(now, Play):
-                self.lift_to(0.0)
 
     def lift_to(self, y):
         self.lowering = y
@@ -291,11 +296,32 @@ class World:
             if str(why):
                 self.tell(t="note", text=str(why))
             self.engine.then = None
-            if self.lift:
-                self.lift_to(0.0)
         self.errand = None
         self.wait = self.day.dice.uniform(*PAUSE)
         self.tell(t="doing", phase=None)
+
+    def tidy(self):
+        """After a push it may stand where nobody stands: in the bath, or half in a table. Then it comes out by itself"""
+        e = self.engine
+        x, z, _ = e.place_and_heading
+        if self.within and (e.busy or not self.errand):
+            t = self.flat.things[self.within["thing"]]
+            c, s, dx, dz = math.cos(t["turn"]), math.sin(t["turn"]), x - t["at"][0], z - t["at"][2]
+            out = abs(c * dx - s * dz) > t["size"][0] / 2 + 0.1 or abs(s * dx + c * dz) > t["size"][2] / 2 + 0.1
+            self.lift_to(0.0 if out else self.within["step"]["y"])
+            if out:  # it has fallen over the edge
+                self.within = None
+        if self.errand or self.after or self.took or e.busy or e.settling or e.walker.on or e.state != "standing":
+            self.stood = 0.0
+            return
+        self.stood += self.dt
+        if self.stood < STANDS:
+            return
+        near = self.flat.near((x, z))
+        if self.within or math.hypot(near[0] - x, near[1] - z) > 0.12:
+            if self.within:
+                near = self.within["step"]["stand"]
+            self.errand = Errand(self, spot=(float(near[0]), float(near[1])))
 
     def choose(self):
         """somebody who lives here and was left alone does what there is to do"""
@@ -313,10 +339,10 @@ class World:
 
     def possible(self):
         """nobody showers in clothes without being asked"""
-        return [u for u in self.flat.uses if not u.get("step")]
+        return [u for u in self.flat.uses if not u.get("step") and (u["thing"], u["do"]) not in self.missing]
 
     def around(self, at, without=()):
-        return self.flat.boxes(at[:2], REACH, True, without)[:, :7]
+        return self.flat.boxes(at[:2], REACH, True, without)[:, :7] - [0, self.lift, 0, 0, 0, 0, 0]
 
     def surround(self):
         """what it could bump into from here"""
@@ -345,6 +371,7 @@ class World:
         self.dt = dt = min(max(float(dt), 1e-3), 0.05)
         self.time += dt
         self.alone += dt
+        self.tidy()
         self.choose()
         self.go_on()
         if self.lowering is not None:

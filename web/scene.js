@@ -1,5 +1,7 @@
 // One picture after the other: the home, whoever is in it, and the size of the picture that this device can keep up with.
 import { createHome } from './house/home.js';
+import { dress } from './bed.js';
+import { Cushions } from './cushion.js';
 import { Camera } from './camera.js';
 
 const SAMPLES = 4,
@@ -22,7 +24,19 @@ export class Scene {
       context = canvas.getContext('webgpu');
     device.addEventListener('uncapturederror', (e) => console.error(e.error.message));
     context.configure({ device, format, alphaMode: 'opaque' });
-    return Object.assign(it, { canvas, device, context, format, camera: new Camera(), stays: false, home: null, person: null, fit: new Fit() });
+    return Object.assign(it, {
+      canvas,
+      device,
+      context,
+      format,
+      camera: new Camera(),
+      stays: null,
+      spot: null,
+      lies: null, // the use for which somebody lies down
+      home: null,
+      person: null,
+      fit: new Fit(),
+    });
   }
 
   get options() {
@@ -33,10 +47,30 @@ export class Scene {
     const home = await createHome(this.device, { ...this.options, plan: name, base: new URL('./rooms/', import.meta.url).href, progress });
     this.home?.destroy();
     this.home = home;
+    for (const b of home.blankets) dress(b);
+    this.cushions = new Cushions(home);
+    this.lies = null;
     this.light = null;
     this.camera.enter(home.plan, this.aspect);
     this.camera.leave(false);
     return home;
+  }
+
+  // doors that stand open, as boxes: one cannot look through them
+  leaves() {
+    const { home } = this;
+    return home.plan.things.flatMap((t) => {
+      const leaf = t.kind === 'door' && t.parts.find((p) => p.id === 'leaf' && p.kind === 'hinge'),
+        open = leaf && home.at(t.id, 'leaf');
+      if (!leaf || open < 0.05) return [];
+      const [px, , pz] = leaf.pivot,
+        along = Math.abs(t.at[0] - px) > Math.abs(t.at[2] - pz) ? [Math.sign(t.at[0] - px), 0] : [0, Math.sign(t.at[2] - pz)],
+        a = leaf.from + (leaf.to - leaf.from) * open,
+        x = along[0] * Math.cos(a) + along[1] * Math.sin(a),
+        z = along[1] * Math.cos(a) - along[0] * Math.sin(a),
+        w = t.size[0] / 2;
+      return [{ x: px + x * w, y: t.size[1] / 2, z: pz + z * w, w, h: t.size[1] / 2, d: 0.03, s: -z, c: x }];
+    });
   }
 
   size() {
@@ -89,7 +123,8 @@ export class Scene {
   draw(dt) {
     const { home, person, camera, device } = this;
     const there = person?.numbers && person.middle;
-    camera.step(dt, there || null, there && this.stays ? person.front : null);
+    camera.doors = this.leaves();
+    camera.step(dt, there || null, there ? { stays: this.stays, front: person.front, points: () => this.spot || person.sights() } : null);
     const v = (this.seen = camera.view(this.aspect));
     this.fit.mode = this.moves(dt, v) ? 'moving' : 'still';
     this.size();
@@ -97,7 +132,10 @@ export class Scene {
       time = performance.now() / 1000,
       cast = there && ((pass, { matrix }) => person.drawing.cast(pass, Float32Array.from(matrix)));
     home.outside = camera.outside ? camera.middle : null;
-    home.person(there ? person.places() : null);
+    const places = there ? person.places() : null;
+    home.person(places);
+    for (const b of home.blankets) b.look(places);
+    if (places) this.cushions.step(dt, this.lies, Math.hypot(...places.head.map((v, i) => v - places.hips[i])), places.head, this.held);
     const light = there && this.lightAt([there[0], Math.max(0.5, there[1] + 0.2), there[2]], dt);
     home.prepare(encoder, { dt, view: v.matrix, casters: cast ? [cast] : [], light });
     if (there)

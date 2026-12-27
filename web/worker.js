@@ -69,7 +69,7 @@ quick.install()
 from neuralstudio import inside
 inside`);
   lap('engine');
-  tell('timing', { took });
+  tell('timing', { took, files: performance.getEntriesByType('resource').map((e) => e.name) });
 }
 let ready = null;
 

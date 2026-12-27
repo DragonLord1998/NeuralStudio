@@ -20,7 +20,7 @@ for part in NeuralCharacterEngine NeuralShaders NeuralMotion NeuralHome; do git 
 pip install numpy scipy mujoco && python -m neuralstudio
 ```
 
-The first start puts the page together in `site/`, a folder of plain files for any web server. It then uses the ready movements of NeuralMotion. For movements that fit every seat and tap exactly, run this before `python -m neuralstudio --build`; each of the 160 takes about a quarter of a minute:
+Building needs [Node.js](https://nodejs.org) as well. The first start puts the page together in `site/`, a folder of plain files for any web server that sends `.wasm` as `application/wasm`. It then uses the ready movements of NeuralMotion. For movements that fit every seat and tap exactly, run this before `python -m neuralstudio --build`; each of the 160 takes about a quarter of a minute:
 
 ```
 python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHome/home/flat.json ../NeuralHome/home/cabin.json build/moves/alex
@@ -30,7 +30,7 @@ python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHo
 
 - [x] Two free characters, Alex and Sam, or your own `.glb` with a skeleton; tone of the skin, colour of eyes and hair
 - [x] Movement: a list of 120 to search, with speed and blending; walking, being led, pushed and pulled, falling and getting up
-- [x] Home: a flat and a cabin, by day and in the evening, with 168 things to do
+- [x] Home: a flat and a cabin, by day and in the evening, with 166 things to do
 - [x] It lives in the flat by itself
 - [x] Online as a page, with one command on your own computer, and without a connection from the second visit on
 - [ ] Body: muscles, breathing, heartbeat and soft tissue, from NeuralBody. Redness, sweat, water and cold can be set by hand already
@@ -47,7 +47,8 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 
 | | |
 | --- | --- |
-| First visit | about 26 MB; later visits load only what has changed |
+| First visit | about 29 MB; later visits load only what has changed |
+| From opening the page (files from the same computer) until Alex moves | 10 s, and 14 to 24 s when the processor was busy with other work |
 | A picture of 1366 x 1024 points | 33 ms of the graphics card, so about 30 pictures a second at rest |
 | The same with 956 x 717 points, chosen by itself while something moves | 20 ms, 48 pictures a second |
 | One moment of the world (30 a second) while standing, while walking | 7 to 9 ms, 14 to 21 ms |
@@ -59,6 +60,7 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 ```
 python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense
 node tests/engine.mjs                   # the engine in WebAssembly against the native one
+node tests/view.mjs                     # where the eye goes for each of the uses, how the blanket opens and covers, a cushion under the head
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser
 ```
@@ -66,7 +68,7 @@ node tests/page.js                      # the built site in a browser
 ## Still open
 
 - Tried in Chromium on Linux only, with a mouse and simulated fingers. Safari, an iPad and phones have not been tried.
-- The first visit is a large download, and Python needs its time to start on a slow device. The flat and Alex can be seen before that.
+- The first visit is a large download. The flat and Alex can be seen before all of it is there.
 - When Alex is pushed around, a slow processor cannot keep up; then everything goes a little slower instead of jerking.
 - A hand can still pass through the body or a thing in some movements, and carried things do not always lie well in the hand.
 - The suit is part of the characters and always stays on.

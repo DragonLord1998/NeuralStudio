@@ -9,10 +9,16 @@ import numpy as np
 
 from . import measure
 
-AHEAD = 1.5  # metres: a door on the way opens when it is this close
-LET = 1.6  # seconds until a door that opens is out of the way
+AHEAD = 1.5  # metres: a door on the way opens when it is this close,
+EARLY = 2.4  # and one that swings towards whoever comes sooner
+LET = 1.2  # seconds it needs for that
+BACK = 1.1  # seconds for a step back out of its way
+AJAR = 0.25  # the part of its way that a hand moves a door while one stands before it; the rest is for when nobody is in the way
 FADE = 0.5  # seconds from standing into a movement
 HURRY = 2.0  # so many times quicker a movement comes to the end of its round when somebody wants something else
+CLOSE, TURNED = 0.06, 0.15  # metres and radians: near enough to its place to begin there
+WIDE, DOWN = 1.3, 0.12  # metres: a bed for two, and how far below its cushions the head comes to lie
+BESIDE = 0.6  # metres: further than this from the usual place a movement does not begin
 HAND = 0.5  # so far into the movement of taking something the hand is at it
 STEPS = (1.3, 2.7)  # seconds in which the floor rises while one steps over the edge of the bath
 GLIDE = 1.0  # seconds in which a chair goes to the table and back
@@ -45,6 +51,8 @@ class Errand:
     # ---- the story ----
     def story(self):
         w, u = self.w, self.use
+        if w.within:
+            yield from self.climb_out(w.within)
         if u is None:
             yield from self.go(self.spot)
             return
@@ -52,37 +60,80 @@ class Errand:
         for q in moves.values():
             w.fetch_ahead(q)  # while it walks there
         thing, name = u["thing"], u.get("holds")
+        if name == "blanket" and any(p["id"] == "blanket" for p in w.flat.things[thing]["parts"]):
+            name = None  # the one on this bed moves by itself; the thing of that name lies on the sofa
         if "take" in moves:
-            yield from self.go(u["fetch"])
+            yield from self.go(u["fetch"], on=True)
             yield from self.once(moves["take"], u["fetch"], half=lambda: self.hold(name))
         try:
             if "over" in moves:
-                stand, high = u["step"]["stand"], u["step"]["y"]
-                yield from self.go(stand)
-                yield from self.over(moves["over"], stand, 0.0, high)
-                try:
-                    yield from self.main(u, moves["main"])
-                finally:
-                    if w.engine.busy:
-                        w.lift_to(0.0)
-                a = stand[2]
-                inside = [stand[0] + 0.65 * math.sin(a), stand[1] + 0.65 * math.cos(a), a]
-                yield from self.over(moves["back"], inside, high, 0.0)
+                yield from self.go(u["step"]["stand"], on=True)
+                w.within = u
+                yield from self.over(moves["over"], u["step"]["stand"], 0.0, u["step"]["y"])
+                yield from self.main(u, moves["main"])
+                yield from self.climb_out(u)
+            elif any(a[:2] == [thing, "leaf"] for a in u.get("acts", ())) and (clear := self.clear(thing, u["stand"])):
+                yield from self.door(u, moves["main"], [*clear, u["stand"][2]])
             else:
-                yield from self.go(u["stand"])
+                u = dict(u, stand=(yield from self.fitting(u["stand"], moves["main"])))
+                yield from self.go(u["stand"], on=True)
                 if name and "take" not in moves:  # it lies there, and is in the hand while it is used
                     self.hold(name)
                 yield from self.main(u, moves["main"])
             if "take" in moves and not self.leaving:
-                yield from self.go(u["fetch"])
+                yield from self.go(u["fetch"], on=True)
                 yield from self.once(moves["take"], u["fetch"], half=lambda: self.hold(None))
         finally:
             self.hold(None)
             w.tell(t="after", thing=thing)
 
+    def fitting(self, stand, wish):
+        """Where a movement that was made for another seat has to begin so that it ends on this one. For one made to measure that is the
+        place itself"""
+        w, waited = self.w, 0.0
+        while w.asked and waited < 1.0:  # it is on its way to us; if it takes longer we go ahead
+            waited += w.dt
+            yield
+        m = None if w.asked else (yield from w.load(wish))
+        lies, t = self.use.get("lie") and self.use["seat"], w.flat.things[self.use["thing"]]
+        if lies and t["kind"] == "bed" and t["size"][0] > WIDE:  # two cushions stand on the pillows, so one lies a little further down
+            stand = [stand[0] - DOWN * math.sin(lies[3]), stand[1] - DOWN * math.cos(lies[3]), stand[2]]
+        want, have = wish.get("seat"), m and m.about.get("seat")
+        if want is None and "touch" in wish and m and m.about.get("touch"):
+            want, have = wish["touch"], m.about["touch"][0]["at"]
+        if not want or not have:
+            return stand
+        left, ahead, a = want[0] - have[0], want[2] - have[2], stand[2]
+        x, z = stand[0] + left * math.cos(a) + ahead * math.sin(a), stand[1] - left * math.sin(a) + ahead * math.cos(a)
+        near = w.flat.near((x, z))
+        if math.hypot(left, ahead) > BESIDE or math.hypot(near[0] - x, near[1] - z) > 0.05:  # no room to stand there
+            return stand
+        return [x, z, a]
+
+    def climb_out(self, u):
+        """over the edge of the bath, back to the floor of the room"""
+        w, e = self.w, self.w.engine
+        stand, high = u["step"]["stand"], u["step"]["y"]
+        x, z, a = stand[0] + 0.65 * math.sin(stand[2]), stand[1] + 0.65 * math.cos(stand[2]), stand[2]
+        yield from self.wait_up()
+        at = e.place_and_heading
+        if math.hypot(at[0] - x, at[1] - z) > 0.1 or abs(level_turn(at[2] - a)) > 0.2:  # after a push it stands somewhere else in there
+            e.boxes([])
+            e.walk([[x, z]], a)
+            yield
+            while e.walker.on:
+                yield
+        yield from self.over(dict(measure.of_use(u))["back"], [x, z, a], high, 0.0)
+        w.within = None
+
+    def clear(self, door, at):
+        """where one stands while this door swings, if it swings towards this place"""
+        return measure.out_of_the_arc(at[:2], self.w.flat.things[door], self.w.flat.is_free)
+
     # ---- on the way ----
-    def go(self, stand):
-        """to a place on the floor, through doors that open in time"""
+    def go(self, stand, on=False):
+        """To a place on the floor, through doors that open in time. on: a movement begins there, so nobody waits until the feet stand side
+        by side; the fade into it does that"""
         w, e = self.w, self.w.engine
         self.say("go")
         tries = 0
@@ -95,14 +146,22 @@ class Errand:
             way = w.flat.way((x, z), to)
             if way is None:
                 raise Broken(f"There is no way to {self.name()}")
-            doors = self.doors(way)
+            doors = self.ahead(way)
             yield from self.wait_up()
+            if late := [d for d in doors if d[2] and math.hypot(x - d[1][0], z - d[1][1]) < EARLY]:
+                yield from self.make_room(late[0][0], (x, z))
+                continue
             e.boxes([])  # the way leads round everything already
             e.walk(way[1:] if len(way) > 1 else way, face)
             while True:
                 yield
-                for d in doors:
-                    d()
+                x, z, a = e.place_and_heading
+                if on and math.hypot(to[0] - x, to[1] - z) < CLOSE and abs(level_turn(face - a)) < TURNED and not e.busy:
+                    return
+                for d in list(doors):
+                    if math.hypot(x - d[1][0], z - d[1][1]) < (EARLY if d[2] else AHEAD):
+                        w.part(d[0], "leaf", 1.0, 1.0)
+                        doors.remove(d)
                 heard = dict(w.heard)
                 if "arrived" in heard:
                     if heard["arrived"]["short"] < 0.2:
@@ -123,31 +182,66 @@ class Errand:
         while e.busy or e.settling:
             yield
 
-    def doors(self, way):
-        """what lies across the way and can be opened: calls for every moment, each opens its door when it is close"""
+    def rest(self, seconds):
+        """stands and waits"""
+        t = 0.0
+        while t < seconds:
+            t += self.w.dt
+            yield
+
+    def ahead(self, way):
+        """the shut doors across a way: [name, where it is, does it swing towards us?]"""
         w, out = self.w, []
-
-        def watch(thing, at):
-            opened = [False]
-
-            def look():
-                x, z, _ = w.engine.place_and_heading
-                if not opened[0] and math.hypot(x - at[0], z - at[1]) < AHEAD:
-                    opened[0] = True
-                    w.part(thing, "leaf", 1.0, 1.0)
-
-            return look
-
         for t in w.flat.things.values():
-            if any(p["id"] == "leaf" for p in t["parts"]):
-                at = np.array([t["at"][0], t["at"][2]])
-                for p, q in zip(way, way[1:]):
-                    d = q - p
-                    s = np.clip((at - p) @ d / max(d @ d, 1e-9), 0, 1)
-                    if np.hypot(*(p + d * s - at)) < 0.6:
-                        out.append(watch(t["id"], at))
-                        break
+            if not any(p["id"] == "leaf" for p in t["parts"]) or w.parts.get((t["id"], "leaf"), 0.0) > 0.9:
+                continue
+            at = np.array([t["at"][0], t["at"][2]])
+            for p, q in zip(way, way[1:]):
+                d = q - p
+                s = np.clip((at - p) @ d / max(d @ d, 1e-9), 0, 1)
+                if np.hypot(*(p + d * s - at)) < 0.6:
+                    out.append((t["id"], at, measure.swings(t, way[0]) is not None))
+                    break
         return out
+
+    def make_room(self, door, at):
+        """it swings towards us, and we are close: a step back if we stand in its way, and then we wait for it"""
+        w, e, t = self.w, self.w.engine, self.w.flat.things[door]
+        (px, pz), wide = measure.swings(t, at)
+        back = self.clear(door, at)
+        if back and math.hypot(at[0] - px, at[1] - pz) < wide + measure.ASIDE - 0.05:
+            e.walk([back], None)
+            while e.walker.on:
+                yield
+        w.part(door, "leaf", 1.0, 1.0)
+        yield from self.rest(LET)
+
+    def door(self, u, wish, clear):
+        """Opens or shuts a door that swings towards whoever stands there. With the hand on it, it only moves a little; the rest of its way
+        it goes while nobody stands in its arc. clear: a place outside of it"""
+        w, e, stand, thing = self.w, self.w.engine, u["stand"], u["thing"]
+        _, _, _, begin, end, to = next(a for a in u["acts"] if a[1] == "leaf")
+        if to < 0.5 and w.parts.get((thing, "leaf"), 0.0) > AJAR:
+            yield from self.go(clear)
+            w.part(thing, "leaf", AJAR, LET)
+            yield from self.rest(LET)
+        yield from self.go(stand, on=True)
+        _, now = yield from self.play(wish, stand)
+        self.say("once")
+        t = 0.0
+        while e.now is now:
+            if begin is not None and now.t > begin:
+                w.part(thing, "leaf", AJAR if to > 0.5 else 0.0, 0.6 * (end - begin))
+                begin = None
+            yield from self.watch(now, t)
+            t += w.dt
+        if to > 0.5:
+            way = self.go(clear)
+            for t, _ in enumerate(way):
+                if t == round(BACK / w.dt):  # it follows whoever steps back
+                    w.part(thing, "leaf", 1.0, LET)
+                yield
+            w.part(thing, "leaf", 1.0, LET)
 
     # ---- at the thing ----
     def play(self, wish, stand, fade=FADE):
@@ -242,6 +336,8 @@ class Errand:
             self.say("out")
             w.act(thing, do, "out")
             out = True
+            for _ in range(round(self.covered(u) / w.dt)):  # first the blanket, then the legs
+                yield from self.watch(now, 9.0)
             if table:
                 yield from self.slide(now, stand, u["seat0"], table, 1.0, 0.0)
             e.play(None)
@@ -253,6 +349,10 @@ class Errand:
             if not out:
                 w.act(thing, do, "out")
             self.sits = high
+
+    def covered(self, u):
+        """seconds until a blanket is out of the way"""
+        return max((end for _, part, phase, _, end, _ in u.get("acts", ()) if part == "blanket" and phase == "out"), default=0.0)
 
     def slide(self, now, stand, seat0, seat, a, b):
         """the chair goes to the table with whoever sits on it: the feet stand as they stood to the seat"""

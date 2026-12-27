@@ -1,14 +1,59 @@
 // The eye of the visitor. It goes round whoever is at home and stays inside the rooms; from far away the home is seen from above, like a model.
-import { add, clamp, cross, norm, perspective } from './house/math.js';
+import { add, clamp, cross, dot, norm, perspective } from './house/math.js';
 
 const HIGH = 0.38, // tangent of half the angle that the picture is high
   FIGURE = 1.75, // metres: somebody of this height is seen whole at the start
   FILLS = 0.7, // and this much of the picture is filled
   NEAREST = 0.55, // metres
+  EDGE = 0.06, // metres it keeps away from furniture
   LEAVE = 6.5, // further away than this one is outside
   MODEL = [8, 30], // how far away outside
   ALONE = 4, // seconds after the last turn by hand until it looks for a good place by itself
-  LOOKS = 28; // directions it tries
+  LOOKS = 28, // directions it tries
+  HEIGHTS = [0.06, 0.2, 0.38, 0.56], // and how steeply it looks down from there
+  SHARES = [1, 0.8, 0.62], // and parts of the way back to the wall
+  LYING = 0.45, // so steeply one looks best at somebody who lies
+  HIDDEN = 1.2, // seconds that somebody may be hidden behind something until it looks for another place
+  // places of the picture, x and y from -1 to 1, where nothing should stand close to the eye
+  FRONT = [-0.8, -0.35, 0.35, 0.8].flatMap((x) => [-0.8, -0.35, 0.2].map((y) => [x, y]));
+
+// Whom one sees standing there: [place, how much it matters], head first, then the middle
+export function standing([x, , z], front, up = 0) {
+  const side = [0.12 * Math.cos(front), -0.12 * Math.sin(front)],
+    at = (h, s = 0) => [x + side[0] * s, up + h, z + side[1] * s];
+  return [
+    [at(1.6), 3],
+    [at(0.95), 3],
+    [at(0.5, 1), 1],
+    [at(0.5, -1), 1],
+    [at(0.1, 1), 1],
+    [at(0.1, -1), 1],
+  ];
+}
+
+// The same for the place where somebody will be who uses a thing: use, see NeuralHome docs/format.md
+export function using({ stand, seat0, seat = seat0, lie, step }) {
+  if (!seat) return standing([stand[0], 0, stand[1]], stand[2], step?.y || 0);
+  const [x, y, z, a] = seat,
+    at = (ahead, up, side = 0) => [x + Math.sin(a) * ahead + Math.cos(a) * side, Math.max(0.08, up), z + Math.cos(a) * ahead - Math.sin(a) * side];
+  if (lie)
+    return [
+      [at(0.62, y + 0.14), 3],
+      [at(0, y + 0.12), 3],
+      [at(-0.45, y + 0.1, 0.1), 1],
+      [at(-0.45, y + 0.1, -0.1), 1],
+      [at(-0.85, y + 0.1, 0.1), 1],
+      [at(-0.85, y + 0.1, -0.1), 1],
+    ];
+  return [
+    [at(0, y + 0.72), 3],
+    [at(0, y + 0.15), 3],
+    [at(0.45, y + 0.06, 0.1), 1],
+    [at(0.45, y + 0.06, -0.1), 1],
+    [at(0.5, y - 0.35, 0.1), 1],
+    [at(0.5, y - 0.35, -0.1), 1],
+  ];
+}
 
 export class Camera {
   constructor() {
@@ -25,7 +70,12 @@ export class Camera {
       upTo: 0,
       outside: false,
       alone: ALONE,
-      best: null,
+      best: null, // { yaw, pitch }: where it goes by itself
+      near: Infinity, // no further away than this, or something would be in between
+      byHand: false, // the visitor has chosen this view
+      hidden: 0,
+      aspect: 1,
+      doors: [],
     });
     this.model = { yaw: 0.5, pitch: 0.95, far: 15 };
   }
@@ -33,6 +83,12 @@ export class Camera {
   // a home: its rooms, and the doors between them
   enter(plan, aspect = 1) {
     this.rooms = plan.rooms.map((r) => r.box);
+    this.spaces = this.rooms.map((_, k) => k);
+    for (const { kind, at, along } of plan.openings) {
+      if (kind !== 'wide') continue; // a door shuts, and hides whoever is behind it
+      const [a, b] = [-0.3, 0.3].map((d) => this.spaceAt(along === 'x' ? [at[0], 0, at[1] + d] : [at[0] + d, 0, at[1]]));
+      this.spaces = this.spaces.map((s) => (s === b ? a : s));
+    }
     this.gates = plan.openings
       .filter((o) => o.kind !== 'window')
       .map((o) => {
@@ -46,15 +102,19 @@ export class Camera {
     this.size = Math.hypot(all[2] - all[0], all[3] - all[1]);
     this.boxes = plan.things
       .flatMap((t) => t.boxes || [])
-      .map(([x, y, z, w, h, d, a]) => ({ x, y, z, w: w / 2 + 0.06, h: h / 2 + 0.06, d: d / 2 + 0.06, s: Math.sin(a), c: Math.cos(a) }));
+      .map(([x, y, z, w, h, d, a]) => ({ x, y, z, w: w / 2, h: h / 2, d: d / 2, s: Math.sin(a), c: Math.cos(a) }));
+    this.doors = [];
     this.best = null;
     const [x, z, turn] = plan.start;
     this.at = [x, 0.95, z];
     this.whole = (h) => FIGURE / (2 * FILLS * h);
     this.far = this.now = this.back = this.whole(this.high(aspect));
     this.pitch = 0.06;
+    this.near = Infinity;
+    this.byHand = false;
     this.yaw = turn + 0.45;
-    this.yaw = this.choose(turn);
+    const best = this.choose(standing(this.at, turn), turn);
+    Object.assign(this, { yaw: best.yaw, pitch: best.pitch });
   }
 
   // may the eye be here?
@@ -69,55 +129,174 @@ export class Camera {
     return this.boxes.some((b) => {
       const p = x - b.x,
         q = z - b.z;
-      return Math.abs(y - b.y) < b.h && Math.abs(p * b.c - q * b.s) < b.w && Math.abs(p * b.s + q * b.c) < b.d;
+      return Math.abs(y - b.y) < b.h + EDGE && Math.abs(p * b.c - q * b.s) < b.w + EDGE && Math.abs(p * b.s + q * b.c) < b.d + EDGE;
     });
   }
 
+  // how far one sees from a place in this direction, up to `most`: until furniture, an open door or a wall is in the way
+  sees(from, way, most, boxes) {
+    let far = most;
+    for (const b of boxes) {
+      const p = from[0] - b.x,
+        q = from[2] - b.z,
+        o = [p * b.c - q * b.s, from[1] - b.y, p * b.s + q * b.c],
+        w = [way[0] * b.c - way[2] * b.s, way[1], way[0] * b.s + way[2] * b.c],
+        half = [b.w, b.h, b.d];
+      let near = 0,
+        end = far;
+      for (let k = 0; k < 3 && near < end; k++) {
+        const v = Math.abs(w[k]) < 1e-9 ? 1e-9 : w[k],
+          a = (-half[k] - o[k]) / v,
+          e = (half[k] - o[k]) / v;
+        near = Math.max(near, Math.min(a, e));
+        end = Math.min(end, Math.max(a, e));
+      }
+      if (near < end) far = near;
+    }
+    for (let t = 0.1; t < far; t += 0.1) if (!this.open(add(from, way, t))) return t;
+    return far;
+  }
+
+  // is there air, and no wall?
+  open([x, y, z]) {
+    return (
+      this.rooms.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) ||
+      this.gates.some(({ box: b, top }) => y < top && x > b[0] && x < b[2] && z > b[1] && z < b[3])
+    );
+  }
+
+  // Which part of somebody is seen from there, 0 to 1. points: [place, how much it matters]
+  shows(eye, points, boxes) {
+    let seen = 0,
+      all = 0;
+    for (const [p, weight] of points) {
+      const way = p.map((v, k) => v - eye[k]),
+        far = Math.max(1e-6, Math.hypot(...way)),
+        most = Math.max(0, far - 0.12); // what one leans on is no obstacle
+      all += weight;
+      if (
+        this.sees(
+          eye,
+          way.map((v) => v / far),
+          most,
+          boxes,
+        ) >= most
+      )
+        seen += weight;
+    }
+    return seen / all;
+  }
+
+  // the same number for places in one room, or in rooms without a door in between; -1: in a doorway
+  spaceAt([x, , z]) {
+    const k = this.rooms.findIndex((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]);
+    return k < 0 ? k : this.spaces[k];
+  }
+
+  around(at) {
+    return [...this.boxes, ...this.doors].filter((b) => Math.hypot(b.x - at[0], b.z - at[2]) < this.far + 1.2);
+  }
+
   // how far back it can go in this direction, up to `most`; 0: there is no good place at all
-  reach(out, most, step = 0.05) {
+  reach(out, most, step = 0.05, at = this.at) {
     let far = 0;
     for (let t = step; t <= most + 1e-3; t += step) {
-      const p = add(this.at, out, t);
+      const p = add(at, out, t);
       if (!this.free(p)) break;
       if (t >= NEAREST && !this.within(p)) far = t;
     }
     return far;
   }
 
-  // the direction with the best view: far enough away, rather from the front, and not further round than needed
-  choose(front) {
-    let best = null,
-      most = -9;
-    for (let k = 0; k < LOOKS; k++) {
-      const yaw = this.yaw + ((k - LOOKS / 2) / LOOKS) * 2 * Math.PI,
-        far = this.reach(this.away({ yaw, pitch: this.pitch }), this.far, 0.15);
-      const score =
-        far / this.far +
-        (front === null ? 0 : 0.5 * Math.cos(yaw - front - 0.5 * Math.sign(Math.sin(yaw - front)))) -
-        0.35 * Math.abs(k / LOOKS - 0.5);
-      if (score > most) [best, most] = [yaw, score];
+  // The best place for the eye: in the same room, with nothing between it and head, middle and feet, nothing large in the foreground; of
+  // several such places the one that is close to where it is now, rather from the front.
+  choose(points, front) {
+    const at = points[1][0],
+      space = this.spaceAt(at),
+      boxes = this.around(at),
+      lying = Math.abs(points[0][0][1] - points[1][0][1]) < 0.3,
+      now = add(at, this.away(this), this.back),
+      high = this.high(this.aspect);
+    let best = { yaw: this.yaw, pitch: this.pitch, near: this.near },
+      most = -1e9;
+    for (const pitch of HEIGHTS) {
+      const steep = lying ? 1.5 * Math.abs(pitch - LYING) : 1.2 * (pitch - HEIGHTS[0]);
+      for (let k = 0; k < LOOKS; k++) {
+        const yaw = this.yaw + ((k - LOOKS / 2) / LOOKS) * 2 * Math.PI,
+          out = this.away({ yaw, pitch }),
+          whole = this.reach(out, this.far, 0.15, at);
+        if (!whole) continue;
+        const body = points[0][0].map((v, i) => v - at[i]), // from the feet one sees no face
+          up = (body[0] * Math.sin(yaw) + body[2] * Math.cos(yaw)) / (Math.hypot(body[0], body[2]) || 1);
+        const face = lying ? 2.5 * Math.min(0, up + 0.3) : front === null ? 0 : 0.9 * Math.cos(yaw - front - 0.5 * Math.sign(Math.sin(yaw - front)));
+        for (const share of SHARES) {
+          const far = whole * share;
+          if (far < NEAREST || (share < 1 && far < 0.45 * this.far)) continue;
+          const eye = add(at, out, far);
+          if (this.within(eye)) continue;
+          let score =
+            (1.4 * far) / this.far -
+            3 * Math.max(0, 0.6 - far / this.far) +
+            face -
+            steep -
+            0.22 * Math.hypot(...eye.map((v, i) => v - now[i])) -
+            0.12 * Math.abs(yaw - this.yaw);
+          if (space >= 0 && this.spaceAt(eye) !== space) score -= 4;
+          const ahead = out.map((v) => -v),
+            right = norm(cross(ahead, [0, 1, 0])),
+            above = cross(right, ahead),
+            v = { ahead, right, above, high, aspect: this.aspect },
+            close = 0.65 * far;
+          for (const [p, weight] of points) {
+            // is it in the picture at all? The bar covers a little of it below
+            const way = p.map((c, i) => c - eye[i]),
+              deep = Math.max(0.05, dot(way, ahead)) * high,
+              y = dot(way, above) / deep;
+            if (Math.abs(dot(way, right)) > 0.95 * deep * this.aspect || y > 0.95 || y < -0.8) score -= 0.35 * weight;
+          }
+          if (score + 6 < most) continue; // whatever is seen from there, it cannot win
+          score += 6 * this.shows(eye, points, boxes);
+          if (score < most) continue;
+          for (const [x, y] of FRONT) if (this.sees(eye, Camera.ray(v, x, y), close, boxes) < close) score -= 2.5 / FRONT.length;
+          if (score > most) [best, most] = [{ yaw, pitch, near: far }, score];
+        }
+      }
     }
     return best;
   }
 
-  // front: where the figure looks to, an angle, when it stays somewhere to do something; else null
-  step(dt, at, front = null) {
+  // at: the middle of whoever is there. figure: { points: what should be seen of it, see `shows`, front: where it looks to, an angle, and stays:
+  // the name of what it does, when it stays somewhere to do something, else null }
+  step(dt, at, figure = null) {
     const soft = (k) => 1 - Math.exp(-dt * k);
     if (at) this.at = this.at.map((v, i) => v + (at[i] - v) * soft(5));
     this.alone += dt;
     this.since = (this.since || 0) + dt;
-    if (this.alone > ALONE && this.since > 0.4 && !this.outside) {
+    if (figure && figure.stays !== this.stayed && figure.stays) this.byHand = false; // something new begins
+    if (figure && this.alone > ALONE && this.since > 0.4 && !this.outside && !this.byHand) {
+      const { stays } = figure,
+        points = figure.points(),
+        eye = add(this.at, this.away(this), this.back),
+        space = this.spaceAt(this.at),
+        settled = stays !== this.stayed && (stays || this.near < Infinity || this.pitch > HEIGHTS[1]);
+      if (this.best === null) {
+        const lost = this.shows(eye, points, this.around(this.at)) < 0.7 || (space >= 0 && this.spaceAt(eye) !== space);
+        this.hidden = lost ? this.hidden + this.since : 0;
+      }
+      if (settled || this.hidden > HIDDEN) {
+        this.best = this.choose(points, stays ? figure.front : null);
+        this.near = stays ? this.best.near : Infinity; // on the way it may stay as far behind as there is room
+        this.hidden = -HIDDEN; // time to get there
+      }
+      this.stayed = stays;
       this.since = 0;
-      const settled = front !== null && !this.stayed, // it has just begun to do something
-        tight = this.reach(this.away(this), this.far, 0.15) < 0.5 * this.far;
-      if (settled || tight) this.best = this.choose(front);
-      this.stayed = front !== null;
     }
-    if (this.best !== null) {
-      this.yaw += (this.best - this.yaw) * soft(1.8);
-      if (Math.abs(this.best - this.yaw) < 0.01) this.best = null;
+    if (this.best) {
+      this.yaw += (this.best.yaw - this.yaw) * soft(1.8);
+      this.pitch += (this.best.pitch - this.pitch) * soft(1.8);
+      if (Math.abs(this.best.yaw - this.yaw) + Math.abs(this.best.pitch - this.pitch) < 0.01) this.best = null;
     }
-    this.now += (this.far - this.now) * soft(9);
+    this.now += (Math.min(this.far, this.near) - this.now) * soft(this.byHand || this.alone < 1 ? 9 : 2.5);
     this.aside += (this.asideTo - this.aside) * soft(7);
     this.up += (this.upTo - this.up) * soft(7);
     const free = this.reach(this.away(this), this.now) || NEAREST;
@@ -136,6 +315,7 @@ export class Camera {
 
   // everything about one picture. aside, up: the part of the picture that a sheet covers, so the figure stands in the middle of the rest
   view(aspect) {
+    this.aspect = aspect;
     const high = this.high(aspect),
       out = this.away(this.outside ? this.model : this),
       far = this.outside ? (this.model.far * this.size) / 11.5 : this.back,
@@ -153,14 +333,20 @@ export class Camera {
   }
 
   turn(dx, dy) {
-    this.alone = 0;
-    this.best = null;
+    this.mine();
     const o = this.outside ? this.model : this;
     o.yaw -= dx;
     o.pitch = this.outside ? clamp(o.pitch + dy, 0.35, 1.45) : clamp(o.pitch + dy, -0.5, 1.2);
   }
 
+  // from now on the visitor decides
+  mine() {
+    if (this.near < Infinity) this.far = this.now;
+    Object.assign(this, { alone: 0, best: null, near: Infinity, byHand: true });
+  }
+
   closer(k) {
+    this.mine();
     if (this.outside) {
       this.model.far /= k;
       if (this.model.far < MODEL[0]) this.leave(false);

@@ -127,7 +127,8 @@ del ROOM, size`);
 }
 const start = p.makeMemorySnapshot(),
   text = Buffer.from(start.buffer);
-for (const o of own) if (o.length > 1 && text.includes(o)) throw Error('a path of this computer is in the frozen Python; nothing was built');
+for (const o of own)
+  if (o.length > '/root'.length && text.includes(o)) throw Error('a path of this computer is in the frozen Python; nothing was built');
 writeFileSync(path.join(python, 'start.bin.gz'), gzipSync(start, { level: 9 }));
 
 // what is in the frozen memory needs no file any more

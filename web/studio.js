@@ -1,5 +1,6 @@
 // NeuralStudio: somebody lives here. This file knows what is set and what is happening; the picture is in scene.js, the world in world.js,
 // fingers in touch.js, the sheets in sheets.js.
+import { using } from './camera.js';
 import { el } from './controls.js';
 import { Person } from './person.js';
 import { Scene } from './scene.js';
@@ -76,7 +77,7 @@ class Studio {
         this.status(`${this.name} cannot move any more. Load the page again.`, 'wrong');
       },
       cost: ({ ms }) => (this.cost = ms),
-      timing: ({ took }) => Object.assign((this.took ||= {}), took),
+      timing: ({ took, files }) => (Object.assign((this.took ||= {}), took), (this.files ||= files)),
       there: () => {},
     });
     this.scene = await Scene.create($('view'));
@@ -116,6 +117,10 @@ class Studio {
     this.world.clear();
     const person = file ? null : this.fetchPerson(who, home);
     person?.catch(() => {});
+    // the picture comes first; only where there are processors to spare the world starts beside it
+    const wake = () => this.world.start({ name: who, file, home }),
+      spare = navigator.hardwareConcurrency > 4;
+    if (spare) wake();
     if (this.home?.plan.name !== home || !this.home) {
       this.home = null;
       const made = await scene.enter(home, (n, all) => this.status(`Opening the ${home}, ${Math.round((100 * n) / all)} %`, 'busy'));
@@ -126,7 +131,7 @@ class Studio {
       this.daylight(set.light, true);
       $('view').classList.add('there');
     }
-    this.world.start({ name: who, file, home }); // only now: the picture comes first
+    if (!spare) wake();
     if (person) {
       const { file: data, about, shape } = await person;
       if (turn !== this.turn) return;
@@ -172,6 +177,7 @@ class Studio {
 
   async hello(m) {
     this.moves = m.moves;
+    this.missing = new Set(m.missing.map(([thing, what]) => `${thing} ${what}`)); // uses without a movement
     const { file, turn } = this;
     if (file) {
       this.file = null;
@@ -224,7 +230,7 @@ class Studio {
         holds = world.awake ? world.holds : null;
       if (this.held && this.held !== holds) home.carry(this.held, null);
       if (holds) home.carry(holds, Array.from(now.subarray(n, n + 12)));
-      this.held = holds;
+      this.held = scene.held = holds;
     }
     scene.draw(dt);
     this.glance(dt);
@@ -249,7 +255,7 @@ class Studio {
     if (n.t === 'doing') {
       const was = this.doing?.name;
       this.doing = n.phase ? n : null;
-      this.scene.stays = ['in', 'loop', 'once'].includes(n.phase);
+      this.watch(n);
       if (was !== n.name) this.mark();
       this.report();
     } else if (n.t === 'act') home?.phase(n.thing, n.what, n.phase);
@@ -260,6 +266,15 @@ class Studio {
       this.state = n.state;
       this.report();
     }
+  }
+
+  // the camera looks for a place from which one sees what is done here, and goes there while somebody still sits down
+  watch({ phase, thing, what }) {
+    const { scene } = this,
+      use = thing && this.home?.things[thing]?.uses.find((u) => u.do === what);
+    scene.stays = ['in', 'loop', 'once'].includes(phase) ? `${thing} ${what}` : null;
+    scene.spot = use && (phase === 'in' || phase === 'once') ? using(use) : null;
+    scene.lies = use?.lie && (phase === 'in' || phase === 'loop') ? use : null;
   }
 
   nameOf(thing) {
@@ -406,7 +421,7 @@ class Studio {
       const on = this.home.at(t.id, part.id) > 0.5;
       rows.push([part.labels[on ? 1 : 0], () => (this.shut(), this.home.use(t.id, part.id))]);
     }
-    for (const u of t.uses) rows.push([u.label, () => this.use(t.id, u.do)]);
+    for (const u of t.uses) if (!this.missing?.has(`${t.id} ${u.do}`)) rows.push([u.label, () => this.use(t.id, u.do)]);
     if (!rows.length) return this.status(t.name, '', 2.5);
     const box = $('choices');
     $('choices-title').textContent = part?.name || t.name;
@@ -479,7 +494,7 @@ class Studio {
           keep: performance
             .getEntriesByType('resource')
             .map((e) => e.name)
-            .concat(location.href.split(/[?#]/)[0]),
+            .concat(this.files || [], location.href.split(/[?#]/)[0]), // the worker has a list of its own
         }),
       )
       .catch((e) => console.warn('the next visit will load everything again:', e.message));
