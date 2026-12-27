@@ -1,0 +1,41 @@
+{"format":"neural-home 1",
+"notes":{"angles":"0 looks along +z, growing towards +x; a hinge turns right-handed round its axis","stand":"[x, z, angle] of the feet before it starts","seat":"[x, y, z, angle]: lowest point of the hips and the way one looks; with lie: the middle of the back and the way from feet to head","seat0":"only chairs: where one sits down, the chair drawn out and turned to the free side; chair and person then go to seat together","touch":"[x, y, z] where the hand goes; fetch: [x, z, angle] where one gets the tool named in holds","acts":"[thing, part, phase, from s, to s, where it is then or null for the other way round]: what moves during the clip",
+"walk":"bit iz*nx+ix, lowest bit of a byte first; 1 = the middle of the cell is free for the radius given, doors open","boxes":"[x, y, z, w, h, d, angle, rounding]: boxes for collisions; w lies across the angle, d along it"},
+"mesh":"cabin.bin",
+"ceiling":2.6,
+"start":[0.4,0.5,-1.9208],
+"first":{},
+"rooms":[
+{"id":"cabin","name":"Cabin","box":[-1.8,-1.5,1.8,1.5],"lights":["lamp_room","lamp_desk"],"window":0}],
+"windows":[
+{"id":"window_desk","at":[-2.05,1.575,0.4],"half":[0,0,0.74],"high":0.63}],
+"water":{"taps":[]},
+"walls":[[-2.05,-1.625,2.05,-1.625,2.6,0.25],[-2.05,1.625,0.65,1.625,2.6,0.25],[1.55,1.625,2.05,1.625,2.6,0.25],[-1.925,-1.5,-1.925,-0.4,2.6,0.25],[-1.925,-0.4,-1.925,1.2,0.9,0.25],[-1.925,1.2,-1.925,1.5,2.6,0.25],[1.925,-1.5,1.925,1.5,2.6,0.25]],
+"openings":[
+{"id":"door_front","kind":"door","at":[1.1,1.625],"along":"x","wide":0.9,"sill":0.0,"top":2.08,"thick":0.25},
+{"id":"window_desk","kind":"window","at":[-1.925,0.4],"along":"z","wide":1.6,"sill":0.9,"top":2.25,"thick":0.25}],"walk":{"cell":0.1,"x0":-1.8,"z0":-1.5,"nx":36,"nz":30,"radius":0.22,"free":"AAAAAAAAAAAA/B8AAMD/AQAA/B8AAMD/AQAA/B8AAMD/AQAA/B8AAMD/AQAAAB8AAADgAQAAAP7//wPg//8/AMD//wMA+P8/AID//wMA+P8/AID//wMA+P8PAID/fwAA+P8HAID/fwAA/P8HAAD8fwAAAP8HAADgfwAAAP4HAAAAfAAAAIAH"},
+"things":[
+{"id":"bed","name":"Bed","kind":"bed","room":"cabin","at":[0.71,0.0,-0.97],"turn":-1.5708,"size":[0.98,0.85,2.06],"parts":[
+{"id":"blanket","kind":"blanket","pivot":[0.5,0.55,-0.97],"labels":["Fold back","Make the bed"],"from":0.0,"to":1.0}],"uses":[{"do":"sit","label":"Sit on the bed","stand":[0.15,-0.22,0.0],"clip":"bed_sit","seat":[0.15,0.52,-0.78,0.0]},{"do":"lie","label":"Lie down","stand":[0.15,-0.22,0.0],"clip":"bed_sleep","seat":[0.94,0.52,-0.97,1.5708],"lie":true,"acts":[["bed","blanket","in",0,1.2,1],["bed","blanket","loop",0,1.8,2],["bed","blanket","out",0,1.2,1]]}],"cover":{"tint":[0.52,0.3,0.2],"top":0.505},"boxes":[[0.68,0.26,-0.97,0.94,0.52,1.98,-1.5708,0.05],[1.71,0.43,-0.97,0.98,0.85,0.06,-1.5708,0.02],[1.43,0.57,-0.97,0.62,0.12,0.4,-1.5708,0.05]]},
+{"id":"desk","name":"Desk","kind":"desk","room":"cabin","at":[-1.44,0.0,0.4],"turn":1.5708,"size":[1.4,0.74,0.66],"parts":[
+{"id":"drawer","kind":"slide","name":"Desk drawer","pivot":[-1.12,0.66,0.85],"labels":["Open","Close"],"axis":[1,0,0],"from":0.0,"to":0.3}],"uses":[],"boxes":[[-1.44,0.72,0.4,1.4,0.04,0.66,1.5708,0.01],[-1.72,0.35,1.05,0.05,0.7,0.05,1.5708,0.01],[-1.16,0.35,1.05,0.05,0.7,0.05,1.5708,0.01],[-1.72,0.35,-0.25,0.05,0.7,0.05,1.5708,0.01],[-1.16,0.35,-0.25,0.05,0.7,0.05,1.5708,0.01]]},
+{"id":"desk_chair","name":"Desk chair","kind":"chair","room":"cabin","at":[-0.78,0.0,0.4],"turn":-1.5708,"size":[0.54,0.86,0.54],"parts":[
+{"id":"draw","kind":"chair","pivot":[-0.78,0.0,0.4],"labels":["Draw out","Push in"],"axis":[0,1,0],"from":0.0,"to":1.0}],"uses":[{"do":"sit","label":"Sit down","stand":[-0.68,0.9,0.0],"clip":"chair_sit","seat":[-0.83,0.46,0.4,-1.5708],"seat0":[-0.68,0.46,0.48,0.0],"acts":[["desk_chair","draw","in",0,0.8,1],["desk_chair","draw","loop",0,1.0,0],["desk_chair","draw","out",0,1.0,1]]},{"do":"write","label":"Write","stand":[-0.68,0.9,0.0],"clip":"desk_write","seat":[-0.83,0.46,0.4,-1.5708],"seat0":[-0.68,0.46,0.48,0.0],"holds":"pen","acts":[["desk_chair","draw","in",0,0.8,1],["desk_chair","draw","loop",0,1.0,0],["desk_chair","draw","out",0,1.0,1]]}],"boxes":[[-0.8,0.43,0.4,0.46,0.06,0.46,-1.5708,0.03],[-0.57,0.68,0.4,0.42,0.34,0.05,-1.5708,0.02]]},
+{"id":"notebook","name":"Notebook","kind":"book","room":"cabin","at":[-1.34,0.74,0.45],"turn":1.4508,"size":[0.15,0.015,0.21],"on":"desk","small":true,"parts":[],"uses":[]},
+{"id":"lamp_desk","name":"Desk lamp","kind":"lamp","room":"cabin","at":[-1.6,0.74,-0.1],"turn":1.0708,"size":[0.2,0.48,0.4],"on":"desk","parts":[
+{"id":"light","kind":"switch","pivot":[-1.48,1.1,-0.02],"labels":["Switch on","Switch off"],"from":0.0,"to":1.0}],"uses":[{"do":"switch","label":"Switch the lamp","stand":[-0.82,-0.14,-1.5708],"clip":"lamp_touch","touch":[-1.48,1.1,-0.02],"acts":[["lamp_desk","light","once",1.8,1.9,null]]}]},
+{"id":"shelf","name":"Shelf","kind":"shelf","room":"cabin","at":[-0.5,0.0,1.33],"turn":3.1416,"size":[1.08,1.56,0.33],"parts":[],"uses":[{"do":"take","label":"Take a book","stand":[-0.25,0.88,0.0],"clip":"shelf_take","touch":[-0.35,1.25,1.23],"holds":"book"}],"boxes":[[-0.5,0.78,1.33,1.08,1.56,0.33,3.1416,0.01]]},
+{"id":"rug","name":"Rug","kind":"rug","room":"cabin","at":[0.35,0.0,0.35],"turn":0.0,"size":[1.9,0.012,1.4],"parts":[],"uses":[]},
+{"id":"lamp_room","name":"Ceiling lamp","kind":"lamp","room":"cabin","at":[0.1,2.44,0.1],"turn":0.0,"size":[0.46,0.16,0.46],"parts":[
+{"id":"light","kind":"switch","pivot":[0.1,2.48,0.1],"labels":["Switch on","Switch off"],"from":0.0,"to":1.0}],"uses":[]},
+{"id":"switch","name":"Light switch","kind":"switch","room":"cabin","at":[0.45,1.06,1.495],"turn":3.1416,"size":[0.08,0.08,0.012],"parts":[
+{"id":"light","kind":"switch","pivot":[0.45,1.1,1.49],"labels":["Switch on","Switch off"],"from":0.0,"to":1.0}],"lamps":["lamp_room"],"uses":[{"do":"press","label":"Switch the light","stand":[0.5,1.05,0.0],"clip":"switch_press","touch":[0.45,1.1,1.49],"acts":[["switch","light","once",1.0,1.1,null]]}]},
+{"id":"curtain_l","name":"Curtain","kind":"curtain","room":"cabin","at":[-1.73,0.0,-0.58],"turn":1.5708,"size":[0.46,2.42,0.12],"parts":[
+{"id":"draw","kind":"slide","pivot":[-1.73,1.2,-0.78],"labels":["Draw","Open"],"axis":[0,0,1],"from":0.0,"to":0.74}],"uses":[]},
+{"id":"curtain_r","name":"Curtain","kind":"curtain","room":"cabin","at":[-1.73,0.0,1.38],"turn":1.5708,"size":[0.46,2.42,0.12],"parts":[
+{"id":"draw","kind":"slide","pivot":[-1.73,1.2,1.58],"labels":["Draw","Open"],"axis":[0,0,-1],"from":0.0,"to":0.74}],"uses":[]},
+{"id":"window_desk","name":"Window","kind":"window","room":"cabin","at":[-1.925,0.9,0.4],"turn":1.5708,"size":[1.6,1.35,0.25],"parts":[
+{"id":"left","kind":"hinge","pivot":[-1.86,1.575,1.182],"labels":["Open","Close"],"axis":[0,1,0],"from":0.0,"to":-1.75},
+{"id":"right","kind":"hinge","pivot":[-1.86,1.575,-0.382],"labels":["Open","Close"],"axis":[0,1,0],"from":0.0,"to":1.75}],"uses":[]},
+{"id":"door_front","name":"Door","kind":"door","room":"cabin","at":[1.1,0.0,1.625],"turn":0.0,"size":[0.9,2.08,0.25],"parts":[
+{"id":"leaf","kind":"hinge","pivot":[1.525,0.0,1.5],"labels":["Open","Close"],"axis":[0,1,0],"from":0.0,"to":-1.55}],"uses":[{"do":"open","label":"Open the door","stand":[1.05,0.9,0.0],"clip":"door_open","touch":[0.7,1.02,1.48],"acts":[["door_front","leaf","once",1.8,2.9,1]]},{"do":"close","label":"Close the door","stand":[1.05,0.9,0.0],"clip":"door_close","touch":[0.7,1.02,1.48],"acts":[["door_front","leaf","once",1.1,2.4,0]]}]}]}

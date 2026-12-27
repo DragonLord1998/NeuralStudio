@@ -1,0 +1,179 @@
+// One picture after the other: the home, whoever is in it, and the size of the picture that this device can keep up with.
+import { createHome } from './house/home.js';
+import { Camera } from './camera.js';
+
+const SAMPLES = 4,
+  DEPTH = 'depth24plus',
+  MOST = { moving: 2.6e6, still: 6e6 }, // points of the picture, at most
+  // The size of the picture for this device. Slow and quick: milliseconds of the graphics card for one picture. A still picture may take
+  // longer, because edges are looked at then and nothing can jerk.
+  PACE = { moving: { slow: 30, quick: 22, least: 0.5 }, still: { slow: 60, quick: 40, least: 0.6 } },
+  STILL = 0.12, // metres a second: slower than this counts as standing still
+  CALM = 0.35; // seconds of it until the picture is drawn in full
+
+export class Scene {
+  static async create(canvas) {
+    if (!navigator.gpu) throw Error('no webgpu');
+    const card = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    if (!card) throw Error('no webgpu');
+    const it = new Scene(),
+      format = navigator.gpu.getPreferredCanvasFormat(),
+      device = await card.requestDevice(),
+      context = canvas.getContext('webgpu');
+    device.addEventListener('uncapturederror', (e) => console.error(e.error.message));
+    context.configure({ device, format, alphaMode: 'opaque' });
+    return Object.assign(it, { canvas, device, context, format, camera: new Camera(), stays: false, home: null, person: null, fit: new Fit() });
+  }
+
+  get options() {
+    return { format: this.format, depth: DEPTH, samples: SAMPLES };
+  }
+
+  async enter(name, progress) {
+    const home = await createHome(this.device, { ...this.options, plan: name, base: new URL('./rooms/', import.meta.url).href, progress });
+    this.home?.destroy();
+    this.home = home;
+    this.light = null;
+    this.camera.enter(home.plan, this.aspect);
+    this.camera.leave(false);
+    return home;
+  }
+
+  size() {
+    const { canvas, device } = this,
+      k = Math.min(devicePixelRatio || 1, 2),
+      wide = canvas.clientWidth * k,
+      high = canvas.clientHeight * k,
+      less = Math.min(1, Math.sqrt(MOST[this.fit.mode] / Math.max(1, wide * high))) * this.fit.scale,
+      w = Math.max(1, Math.round(wide * less)),
+      h = Math.max(1, Math.round(high * less));
+    if (this.colour && canvas.width === w && canvas.height === h) return;
+    canvas.width = w;
+    canvas.height = h;
+    this.colour?.destroy();
+    this.depth?.destroy();
+    const make = (format) => device.createTexture({ size: [w, h], format, sampleCount: SAMPLES, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+    this.colour = make(this.format);
+    this.depth = make(DEPTH);
+  }
+
+  get aspect() {
+    return this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+  }
+
+  // light at the place of the figure; it changes softly when a lamp goes on or somebody walks away from it
+  lightAt(p, dt) {
+    const now = this.home.lightAt(p),
+      k = this.light ? 1 - Math.exp(-dt * 6) : 1,
+      old = this.light || now,
+      mix = (a, b) => a.map((v, i) => v + (b[i] - v) * k),
+      to = mix(old.to, now.to),
+      l = Math.hypot(...to) || 1;
+    return (this.light = { to: to.map((v) => v / l), colour: mix(old.colour, now.colour), around: mix(old.around, now.around) });
+  }
+
+  // does anything move that one would see: the eye, or somebody?
+  moves(dt, view) {
+    const { person } = this,
+      now = [...view.eye, ...view.ahead.map((v) => v * 2)];
+    if (person?.numbers) for (const role of ['head', 'hand_l', 'hand_r', 'foot_l', 'foot_r']) now.push(...(person.joint(role) || []));
+    const was = this.was;
+    this.was = now;
+    if (!was || was.length !== now.length || dt <= 0) return true;
+    let most = 0;
+    for (let i = 0; i < now.length; i += 3) most = Math.max(most, Math.hypot(now[i] - was[i], now[i + 1] - was[i + 1], now[i + 2] - was[i + 2]));
+    this.calm = most / dt > STILL ? 0 : (this.calm || 0) + dt;
+    return this.calm < CALM;
+  }
+
+  draw(dt) {
+    const { home, person, camera, device } = this;
+    const there = person?.numbers && person.middle;
+    camera.step(dt, there || null, there && this.stays ? person.front : null);
+    const v = (this.seen = camera.view(this.aspect));
+    this.fit.mode = this.moves(dt, v) ? 'moving' : 'still';
+    this.size();
+    const encoder = device.createCommandEncoder(),
+      time = performance.now() / 1000,
+      cast = there && ((pass, { matrix }) => person.drawing.cast(pass, Float32Array.from(matrix)));
+    home.outside = camera.outside ? camera.middle : null;
+    home.person(there ? person.places() : null);
+    const light = there && this.lightAt([there[0], Math.max(0.5, there[1] + 0.2), there[2]], dt);
+    home.prepare(encoder, { dt, view: v.matrix, casters: cast ? [cast] : [], light });
+    if (there)
+      person.drawing.prepare(encoder, {
+        time,
+        dt,
+        view: Float32Array.from(v.matrix),
+        eye: v.eye,
+        width: this.canvas.width,
+        height: this.canvas.height,
+        light,
+      });
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [
+        {
+          view: this.colour.createView(),
+          resolveTarget: this.context.getCurrentTexture().createView(),
+          loadOp: 'clear',
+          storeOp: 'discard',
+          clearValue: [0, 0, 0, 1],
+        },
+      ],
+      depthStencilAttachment: { view: this.depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 1 },
+    });
+    home.drawSolid(pass);
+    if (there) person.drawing.draw(pass);
+    home.drawClear(pass);
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    this.fit.measure(device, dt);
+  }
+}
+
+// Fewer points when the graphics card cannot keep up, more again when it can; learned apart for moving and for still pictures. It waits longer
+// each time a larger picture turned out too slow.
+class Fit {
+  constructor() {
+    const fresh = () => ({ scale: 1, busy: 8, late: [], pictures: 0, wait: 0, rest: 6000 });
+    Object.assign(this, { mode: 'moving', moving: fresh(), still: fresh(), pictures: 0, timing: false });
+  }
+
+  get scale() {
+    return this[this.mode].scale;
+  }
+
+  measure(device, dt) {
+    const m = this[this.mode],
+      { slow, quick, least } = PACE[this.mode];
+    if (!this.timing && this.pictures++ % 3 === 0) {
+      this.timing = true;
+      const t = performance.now();
+      device.queue.onSubmittedWorkDone().then(
+        () => {
+          this.timing = false;
+          const d = performance.now() - t;
+          if (d < 250) m.busy += 0.3 * (d - m.busy);
+        },
+        () => (this.timing = false),
+      );
+    }
+    m.late.push(dt > 0.024 && dt < 0.25 ? 1 : 0);
+    if (m.late.length > 30) m.late.shift();
+    if (++m.pictures < 18) return; // since the last change
+    const now = performance.now(),
+      missed = m.late.reduce((a, v) => a + v, 0),
+      jerks = this.mode === 'moving' && missed > 5 && m.busy > 13,
+      smooth = this.mode === 'still' || (m.late.length > 29 && missed < 2);
+    let to = m.scale;
+    if (jerks || m.busy > slow) {
+      to = Math.max(least, m.scale * Math.max(0.7, Math.min(0.9, Math.sqrt((slow * 0.4) / m.busy))));
+      m.wait = now + m.rest;
+      m.rest = Math.min(40000, m.rest * 2);
+    } else if (m.scale < 1 && smooth && m.busy < quick && now > m.wait) to = Math.min(1, m.scale * 1.1);
+    if (to === m.scale) return;
+    m.scale = to;
+    m.pictures = 0;
+    m.late = [];
+  }
+}
