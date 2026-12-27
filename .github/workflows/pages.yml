@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,23 +32,35 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install numpy==2.4.6 scipy==1.18.0 mujoco==4.2.0
-      # Making the movements to measure takes most of the time, so they are kept until a rule, a character or a plan changes.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Movements made to measure for every seat and tap take long. A build spends a few minutes on them and keeps what it has made, so each
+      # one goes on where the last one stopped; until then, and if anything fails here, the page uses the ready movements of NeuralMotion.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
         with:
           path: NeuralStudio/build/moves
-          key: moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/nce/*.py', 'NeuralCharacterEngine/examples/*.glb', 'NeuralHome/home/*.json', 'NeuralStudio/tools/movements.py', 'NeuralStudio/neuralstudio/measure.py') }}
+          key: moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/examples/*.glb') }}-${{ github.run_id }}
+          restore-keys: moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/examples/*.glb') }}-
       - name: Movements to measure
         working-directory: NeuralStudio
+        continue-on-error: true
+        timeout-minutes: 9
         run: |
           for who in alex sam; do
-            python tools/movements.py "../NeuralCharacterEngine/examples/$who.glb" ../NeuralHome/home/flat.json ../NeuralHome/home/cabin.json "build/moves/$who" --processes "$(nproc)"
+            python tools/movements.py "../NeuralCharacterEngine/examples/$who.glb" ../NeuralHome/home/flat.json ../NeuralHome/home/cabin.json "build/moves/$who" --processes "$(nproc)" --minutes 4
           done
         env:
           OMP_NUM_THREADS: 1
           OPENBLAS_NUM_THREADS: 1
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: NeuralStudio/build/moves
+          key: moves-${{ hashFiles('NeuralMotion/neuralmotion/*.py', 'NeuralCharacterEngine/examples/*.glb') }}-${{ github.run_id }}
       - name: Build
         working-directory: NeuralStudio
-        run: python tools/build_site.py --moves build/moves --to site
+        run: |
+          mkdir -p build/moves
+          python tools/build_site.py --moves build/moves --to site
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: NeuralStudio/site

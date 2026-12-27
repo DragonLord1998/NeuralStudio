@@ -2,7 +2,8 @@
 
     python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHome/home/flat.json build/moves/alex
 
-One takes some ten seconds on an old laptop. Finished ones are kept, so a second run only makes what is new."""
+One takes about a quarter of a minute on an old laptop. Finished ones are kept, so a second run only makes what is new; with --minutes it
+stops in time, and the next run goes on."""
 
 import argparse
 import importlib
@@ -61,7 +62,9 @@ def made(w, to):
     if reverse:
         m = people.backwards(m)
     m.about["made for"] = clip
-    m.save(to)
+    half = Path(to).with_suffix(".half")  # whoever stops this never leaves a broken file
+    m.save(half)
+    half.replace(to)
     return f"{Path(to).name}: {time.process_time() - began:.0f} s"
 
 
@@ -71,7 +74,9 @@ def jobs(plan, folder):
         for u in t["uses"]:
             for _, w in measure.of_use(u):
                 wishes[measure.file_name(w)] = w
-    return [(w, str(folder / n)) for n, w in sorted(wishes.items()) if not (folder / n).exists()]
+    # seats first: there a movement that does not fit is seen most
+    order = sorted(wishes.items(), key=lambda i: ("seat" not in i[1], i[0]))
+    return [(w, str(folder / n)) for n, w in order if not (folder / n).exists()]
 
 
 if __name__ == "__main__":
@@ -81,6 +86,7 @@ if __name__ == "__main__":
     a.add_argument("folder", type=Path)
     a.add_argument("--processes", type=int, default=1)
     a.add_argument("--only", default="", help="only the movements of these things, with commas between them")
+    a.add_argument("--minutes", type=float, default=0, help="stop after this time, whatever is still missing")
     a = a.parse_args()
     a.folder.mkdir(parents=True, exist_ok=True)
     todo = []
@@ -90,6 +96,13 @@ if __name__ == "__main__":
             plan["things"] = [t for t in plan["things"] if t["id"] in a.only.split(",")]
         todo += [j for j in jobs(plan, a.folder) if j not in todo]
     print(f"{len(todo)} movements to make", flush=True)
+    end = time.monotonic() + 60 * a.minutes if a.minutes else float("inf")
     with mp.get_context("spawn").Pool(a.processes, begin, (a.character,)) as pool:
-        for k, line in enumerate(pool.imap_unordered(make, todo), 1):
-            print(f"{k}/{len(todo)} {line}", flush=True)
+        lines = pool.imap_unordered(make, todo)
+        for k in range(len(todo)):
+            try:
+                line = lines.next(None if end == float("inf") else max(0.01, end - time.monotonic()))
+            except mp.TimeoutError:
+                print(f"The time is over: {len(todo) - k} are left for the next run", flush=True)
+                break
+            print(f"{k + 1}/{len(todo)} {line}", flush=True)
