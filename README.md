@@ -2,16 +2,74 @@
 
 One app that puts the whole Neural series together: a character that lives, breathes, dresses and is at home.
 
-**Status: just started.** There is no code to run here yet. The list below is what is being built.
+**[Open the studio](https://dragonlord1998.github.io/NeuralStudio/)**: it runs in the browser alone. Nothing is installed, and nothing leaves the device. The controls are made for fingers as well as for a mouse; on a real iPad it has not been tried yet.
 
-## What it will do
+It needs WebGPU: a current Chrome, Edge or Safari (from iPadOS, iOS and macOS 26 on).
 
-- [ ] Load the example character or your own
-- [ ] Body: muscles, breathing, skin that reddens and sweats, soft tissue, each with a slider
-- [ ] Clothes: put garments on, change fabric, colour and fit
-- [ ] Movement: choose, blend and write movements; push the character, lead it by the hand, let it walk
-- [ ] Home: let it live in the flat and use everything there
-- [ ] Start with one command, on an ordinary computer; an NVIDIA card only makes the clothes faster
+- Tap a thing and choose what to do with it. Alex walks there, opens the doors on the way, and does it.
+- Tap the floor, and Alex goes there.
+- Take Alex by the hand and lead the way. Drag anywhere else to pull, flick to push.
+- Drag beside the figure to look round. Two fingers or the wheel come closer; far away the flat becomes a model.
+- "Live here" under Home: left alone, Alex finds something to do.
+
+## Run it on your own computer
+
+```
+git clone https://github.com/DragonLord1998/NeuralStudio && cd NeuralStudio
+for part in NeuralCharacterEngine NeuralShaders NeuralMotion NeuralHome; do git clone https://github.com/DragonLord1998/$part ../$part; done
+pip install numpy scipy mujoco && python -m neuralstudio
+```
+
+The first start puts the page together in `site/`, a folder of plain files for any web server. It then uses the ready movements of NeuralMotion. For movements that fit every seat and tap exactly, run this before `python -m neuralstudio --build`; each of the 160 takes about a quarter of a minute:
+
+```
+python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHome/home/flat.json ../NeuralHome/home/cabin.json build/moves/alex
+```
+
+## What works
+
+- [x] Two free characters, Alex and Sam, or your own `.glb` with a skeleton; tone of the skin, colour of eyes and hair
+- [x] Movement: a list of 120 to search, with speed and blending; walking, being led, pushed and pulled, falling and getting up
+- [x] Home: a flat and a cabin, by day and in the evening, with 168 things to do
+- [x] It lives in the flat by itself
+- [x] Online as a page, with one command on your own computer, and without a connection from the second visit on
+- [ ] Body: muscles, breathing, heartbeat and soft tissue, from NeuralBody. Redness, sweat, water and cold can be set by hand already
+- [ ] Clothes: NeuralCloth moves them with PyTorch, which does not run in a browser. A version for WebGPU is being written
+- [ ] Water of the shower and the bath that wets skin and hair
+
+## How it is made
+
+A worker beside the page runs Python in WebAssembly ([Pyodide](https://pyodide.org)) with the engine of the series and [MuJoCo](https://mujoco.org). The page draws with WebGPU and shows what the worker tells it. [docs/how-the-parts-fit.md](docs/how-the-parts-fit.md) describes all of it. `.github/workflows/pages.yml` builds the site from the repos and puts it online.
+
+## Measured
+
+On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other work was running on it:
+
+| | |
+| --- | --- |
+| First visit | about 26 MB; later visits load only what has changed |
+| A picture of 1366 x 1024 points | 33 ms of the graphics card, so about 30 pictures a second at rest |
+| The same with 956 x 717 points, chosen by itself while something moves | 20 ms, 48 pictures a second |
+| One moment of the world (30 a second) while standing, while walking | 7 to 9 ms, 14 to 21 ms |
+| ... while balancing after a push (Node.js, the same files) | 42 ms, so it goes slower than real time there |
+| The engine in WebAssembly against the native one, 20 seconds with a push, a fall and getting up | never more than 0.2 mm apart |
+
+## Tests
+
+```
+python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense
+node tests/engine.mjs                   # the engine in WebAssembly against the native one
+npm install playwright && npx playwright install chromium
+node tests/page.js                      # the built site in a browser
+```
+
+## Still open
+
+- Tried in Chromium on Linux only, with a mouse and simulated fingers. Safari, an iPad and phones have not been tried.
+- The first visit is a large download, and Python needs its time to start on a slow device. The flat and Alex can be seen before that.
+- When Alex is pushed around, a slow processor cannot keep up; then everything goes a little slower instead of jerking.
+- A hand can still pass through the body or a thing in some movements, and carried things do not always lie well in the hand.
+- The suit is part of the characters and always stays on.
 
 ## The Neural series
 
@@ -29,12 +87,21 @@ Seven repos that fit together. Each one is meant to work alone, and all of them 
 
 ## Characters
 
-The examples will use a free character that anyone may use and change. No other character data belongs in this repo.
+Neither lies in this repo; the site takes them from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine):
 
-## Will build on
-
-the six other repos; [how the parts fit together](docs/how-the-parts-fit.md) describes what the studio expects of each of them.
+- **Alex** by DragonLord1998, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The head is a changed version of the head of [GNM](https://github.com/google/GNM) by Google (Apache License 2.0), and the skin picture was made with the help of an image generator.
+- **Sam**, made with [MakeHuman](http://www.makehumancommunity.org), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Licence
 
-The code is under the [Apache License 2.0](LICENSE). Models, anatomy and movements made by others keep their own licences, which are named next to the files.
+The code is under the [Apache License 2.0](LICENSE). The built site also holds, each under its own licence ([docs/licences](docs/licences)):
+
+| | Version | Licence |
+| --- | --- | --- |
+| [Pyodide](https://pyodide.org), Python for the browser | 314.0.8 | [Mozilla Public License 2.0](docs/licences/Pyodide.txt); [source](https://github.com/pyodide/pyodide) |
+| [Python](https://python.org), within Pyodide | 3.14.2 | [PSF License](docs/licences/Python.txt) |
+| [NumPy](https://numpy.org) | 2.4.6 | [BSD](docs/licences/NumPy.txt) |
+| [MuJoCo](https://mujoco.org) by Google DeepMind | 4.2.0 | [Apache License 2.0](docs/licences/MuJoCo.txt) |
+| Surfaces and pictures of the flat | | see the [credits of NeuralHome](https://github.com/DragonLord1998/NeuralHome/blob/main/home/CREDITS.md) |
+
+The tools and tests also use [SciPy](https://scipy.org) (BSD) and [Playwright](https://playwright.dev) (Apache 2.0). Movements made by the rules of NeuralMotion are free of any conditions (CC0).

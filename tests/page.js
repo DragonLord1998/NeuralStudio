@@ -67,10 +67,7 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   };
   listen(page);
   const look = async (name) => pictures && (await page.screenshot({ path: path.join(pictures, `${name}.png`) })),
-    ready = (what, long) =>
-      page.waitForFunction((w) => document.documentElement.dataset.ready === w || (w === 'picture' && document.documentElement.dataset.ready), what, {
-        timeout: long,
-      }),
+    ready = (what, long) => page.waitForFunction((w) => [w, 'world'].includes(document.documentElement.dataset.ready), what, { timeout: long }),
     line = () => page.evaluate(() => (document.getElementById('line').hidden ? '' : document.getElementById('line-text').textContent)),
     until = (f, arg, long = 40000) =>
       page.waitForFunction(f, arg, { timeout: long }).then(

@@ -1,38 +1,83 @@
 # How the parts fit together
 
-NeuralStudio puts the six repos of the Neural series into one app. A small Python server moves the character; the page draws everything. Each part stays usable alone. This page says what the studio expects of each of them.
+NeuralStudio puts the repos of the Neural series into one page. Everything runs in the browser: a worker holds the world, the page draws it. This page says what each part gives, what the studio does with it, and where two parts disagree and the studio stands between them.
 
-Metres, seconds, radians, y up, the common pose and the roles of [formats.md](https://github.com/DragonLord1998/NeuralCharacterEngine/blob/main/docs/formats.md). `n` points of the skin, `J` bones, in the order of the loaded `Character`.
+Metres, seconds, radians, y up, the common pose and the roles of [formats.md](https://github.com/DragonLord1998/NeuralCharacterEngine/blob/main/docs/formats.md). `J`: bones, in the order of the engine.
 
-## In Python, once a picture
+```
+ page                                      worker (Pyodide, MuJoCo)
+ studio.js   what is set, what happens     worker.js      starts Python, thirty moments a second
+ sheets.js   the five sheets               inside.py      text and bytes in and out
+ touch.js    fingers and keys              world.py       one character at home
+ scene.js    one picture: home, person     errand.py      walk, use, get up again
+ person.js   the skin of the .glb          day.py         what to do when left alone
+ world.js    messages, bones in between    nce, neuralhome
+```
+
+## The world
+
+`neuralstudio/world.py` knows no network and no browser, so it can be tested alone:
 
 ```python
-engine.step(dt)                                   # NeuralCharacterEngine
-engine.turns, engine.places, engine.effort        # J x 3 x 3, J x 3, {role: 0..1}
-body.step(engine.turns, engine.places, engine.effort, dt)   # NeuralBody
-body.offset                                       # n x 3, metres, added to the points of the file before the bones move them
-body.values                                       # {"blood": n, "sweat": n, "wet": n, "cold": n}
-clothes.step(engine.turns, engine.places, dt, offset=body.offset)   # NeuralCloth
-clothes.points, clothes.faces, clothes.parts      # in the room; parts: fabric, colour, from, to
+world = World("alex", glb_bytes, Flat("flat.json"), index)
+world.say({"do": "use", "thing": "sofa", "what": "sit"})
+world.step(1 / 30)
+for head, data in world.news(): ...
 ```
 
-- `Engine(character)`, `Body(character)`, `Clothes(character, [recipe, ...], device="cpu")`: made once.
-- Movements come from NeuralMotion as `.motion.json` files and are played with `engine.play(motion, fade)`.
-- `Flat(path)` of NeuralHome gives `boxes()` for `engine.boxes(...)`, `way(a, b)` for walking, and `uses` (which thing, what to do, where to stand, which movement).
-- `body.wet(where, how_much)` lets water of the flat reach the skin.
+Messages to it are dicts with `do`: `use`, `walk`, `play`, `pace`, `stop`, `live`, `day`, `part`, `push`, `take`, `to`, `free`, `touch`, `look`, `place`. Whatever is wrong with one, nothing happens but a `wrong` in the news.
 
-## In the page
+News are pairs of a dict with `t` and bytes or `None`:
 
-Plain ES modules, no bundler. The studio owns the one `GPUDevice`, canvas and camera, and opens the render pass. Every part that draws offers the same four functions:
+| `t` | |
+|---|---|
+| `hello` | names of the bones, roles, height, weight, movements |
+| `pose` | with bytes: J x 12 numbers (float32, three rows of 3 x 4 for each bone, from the points of the file to the room). If it `holds` something, 12 more: where that is |
+| `state`, `doing` | what the engine is at, and what the errand is at: `go`, `in`, `loop`, `out`, `once`, `play` or nothing |
+| `act`, `part` | a thing is used (`home.phase`), or one part of it moves (`home.set`) |
+| `want` | a file is needed; `world.give(file, bytes)` brings it |
+| `note`, `wrong` | something for people, something for programmers |
+
+## NeuralCharacterEngine, in the worker
+
+`Engine(character)`, `step(dt)`, `play`, `walk`, `push`, `hold`, `pull`, `lead`, `let_go`, `look`, `touch`, `boxes`, `matrices`, `events`.
+
+- `boxes` takes seven numbers a row. `Flat.boxes()` gives eight, the last is a rounding that the engine does not know; the studio leaves it out.
+- `engine.walk` goes in straight lines and stops at a box. The way round things comes from `Flat.way`, and along such a way the studio gives no boxes at all.
+- `Flat.way` takes every door as open, so somebody has to open it: the errand does, 1.5 m ahead.
+- While sitting down on a chair that is then drawn to the table the studio moves `engine.spot` together with the chair. The engine has no function for that.
+- MuJoCo's Python package does not run in Pyodide. `web/python/mujoco.py` and `web/physics.js` offer the functions that the engine uses and pass them on to `@mujoco/mujoco`. The two WebAssembly modules have separate memories, so arrays are copied before and after each call.
+- `web/python/scipy` holds the five functions of SciPy that the engine needs; the package itself is a download of 14 MB. `web/python/quick.py` replaces a few slow functions. `tests/engine.mjs` compares all three with the originals.
+
+## NeuralMotion, when the site is built
+
+A seat has a height and a tap a place, so `tools/movements.py` makes a movement for each character and each use of each home. `neuralstudio/measure.py` says from where the thing is seen and names the file. Where one is missing, the ready movement of that name is played.
+
+`from neuralmotion import library` gives a function, not the module of that name; the tools import `neuralmotion.library` by its full name.
+
+## NeuralHome and NeuralShaders, in the page
+
+Plain ES modules, no bundler. The studio owns the one `GPUDevice`, canvas and camera, and opens the render pass:
 
 ```js
-const part = await createHome(device, { format, depth: 'depth24plus', samples: 4, base: 'url of its files/' });
-part.prepare(encoder, frame); // its own compute and shadow passes, before the picture
-part.draw(pass, frame);       // into the open pass of the studio
-part.destroy();
+home.outside = seenFromAbove ? middle : null;
+home.person({ hips: [x, y, z], head: [...], ... }); // cushions give way, a blanket lies on somebody
+home.prepare(encoder, { dt, view, casters: [(pass, { matrix }) => character.cast(pass, Float32Array.from(matrix))], light });
+character.prepare(encoder, { time, dt, view, eye, width, height, light });
+// in one pass, in this order:
+home.drawSolid(pass);
+character.draw(pass); // with its hair
+home.drawClear(pass); // glass and water
 ```
 
-`frame = { time, dt, view, eye, width, height, light, casters }`: `view` is a column-major 4 x 4 matrix from the room to the screen with depth 0..1, `eye` the place of the camera, `light = { to: [x, y, z], colour: [r, g, b], around: [r, g, b] }` the main light and what comes from everywhere. `casters` is an optional list of functions `(pass) => void` that draw others into a shadow map.
+- The two do not agree about `casters`. NeuralHome calls `(pass, { matrix, format, size })` with an ordinary array, NeuralShaders calls `(pass, matrix)` and wants a `Float32Array`. The studio translates.
+- `light = { to, colour, around }` comes from `home.lightAt(place)`; `to` is a direction towards the light, not a place.
+- `home.phase(thing, what, 'in' | 'loop' | 'out' | 'once')` moves what belongs to a use. The page calls it when the world says so.
+- `home.carry(name, matrix)` shows what is held. `neuralstudio/held.py` works out the matrix from the hands.
+- `readCharacter` counts the bones as the skin of the file lists them, the engine by their place in the file. `person.js` finds them by name.
+- `NeuralCharacterEngine` copies points that several materials share; the page does not. `people.once` puts them together again, so that both count the points alike.
 
-- NeuralHome: `createHome`; also `home.pick(from, direction)`, `home.use(thing, action)`, `home.state`, `home.on(event, f)`, `home.lightAt(place)` -> `light`.
-- NeuralShaders: `createCharacter(device, options, mesh)` with `mesh = { points, normals, uv, faces, bones, weights, parts }`; then `character.pose(matrices)` (J x 12, rows of 3 x 4, as `Character.matrices` gives them), `character.offset(n x 3)`, `character.values({ blood, sweat, wet, cold })` (a number or one for every point), `character.look({ tone, oil, ... })`; and `createFabric(device, options, mesh)` for clothes whose points arrive anew in every picture (`fabric.points(n x 3)`).
+## Not here yet
+
+- **NeuralBody.** `Body(character)`, `step(turns, places, effort, dt)`, then `offset` (n x 3) and `values` (`blood`, `sweat`, `wet`, `cold`, one for each point) for `character.offset` and `character.values`. Until then the sliders of the page set the same value everywhere.
+- **NeuralCloth.** Cutting and sewing use NumPy and SciPy, the simulation PyTorch, which Pyodide does not have. A version for WebGPU is being written there.
