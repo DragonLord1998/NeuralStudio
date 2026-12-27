@@ -9,6 +9,7 @@ const HIGH = 0.38, // tangent of half the angle that the picture is high
   LEAVE = 6.5, // further away than this one is outside
   MODEL = [8, 30], // how far away outside
   ALONE = 4, // seconds after the last turn by hand until it looks for a good place by itself
+  LEFT = 1.2, // and until it leaves a view by hand in which somebody is hidden
   LOOKS = 28, // directions it tries
   HEIGHTS = [0.06, 0.2, 0.38, 0.56], // and how steeply it looks down from there
   SHARES = [1, 0.8, 0.62], // and parts of the way back to the wall
@@ -72,7 +73,8 @@ export class Camera {
       alone: ALONE,
       best: null, // { yaw, pitch }: where it goes by itself
       near: Infinity, // no further away than this, or something would be in between
-      byHand: false, // the visitor has chosen this view
+      byHand: false, // the visitor has chosen this view; it is only left when it shows nobody any more, or something new begins
+      room: null, // the space the eye has to stay in
       hidden: 0,
       aspect: 1,
       doors: [],
@@ -104,7 +106,7 @@ export class Camera {
       .flatMap((t) => t.boxes || [])
       .map(([x, y, z, w, h, d, a]) => ({ x, y, z, w: w / 2, h: h / 2, d: d / 2, s: Math.sin(a), c: Math.cos(a) }));
     this.doors = [];
-    this.best = null;
+    this.best = this.room = null;
     const [x, z, turn] = plan.start;
     this.at = [x, 0.95, z];
     this.whole = (h) => FIGURE / (2 * FILLS * h);
@@ -198,11 +200,18 @@ export class Camera {
   }
 
   // how far back it can go in this direction, up to `most`; 0: there is no good place at all
-  reach(out, most, step = 0.05, at = this.at) {
-    let far = 0;
+  // `space`: it has to stay in there, and not go out through a door or onto the balcony
+  reach(out, most, step = 0.05, at = this.at, space = null) {
+    let far = 0,
+      inside = false;
     for (let t = step; t <= most + 1e-3; t += step) {
       const p = add(at, out, t);
       if (!this.free(p)) break;
+      if (space !== null) {
+        const here = this.spaceAt(p);
+        if (here !== space && (inside || here >= 0)) break;
+        inside ||= here === space;
+      }
       if (t >= NEAREST && !this.within(p)) far = t;
     }
     return far;
@@ -273,12 +282,17 @@ export class Camera {
     this.alone += dt;
     this.since = (this.since || 0) + dt;
     if (figure && figure.stays !== this.stayed && figure.stays) this.byHand = false; // something new begins
-    if (figure && this.alone > ALONE && this.since > 0.4 && !this.outside && !this.byHand) {
+    // Whoever goes through a door is followed with the eyes first; then the eye comes along and stays in that room
+    const space = this.spaceAt(this.at);
+    if (space >= 0) {
+      if (this.spaceAt(add(this.at, this.away(this), this.back)) === space) this.room = space;
+      else if (this.room !== space) this.room = null;
+    }
+    if (figure && this.alone > (this.byHand ? LEFT : ALONE) && this.since > 0.4 && !this.outside) {
       const { stays } = figure,
         points = figure.points(),
         eye = add(this.at, this.away(this), this.back),
-        space = this.spaceAt(this.at),
-        settled = stays !== this.stayed && (stays || this.near < Infinity || this.pitch > HEIGHTS[1]);
+        settled = !this.byHand && stays !== this.stayed && (stays || this.near < Infinity || this.pitch > HEIGHTS[1]);
       if (this.best === null) {
         const lost = this.shows(eye, points, this.around(this.at)) < 0.7 || (space >= 0 && this.spaceAt(eye) !== space);
         this.hidden = lost ? this.hidden + this.since : 0;
@@ -287,6 +301,7 @@ export class Camera {
         this.best = this.choose(points, stays ? figure.front : null);
         this.near = stays ? this.best.near : Infinity; // on the way it may stay as far behind as there is room
         this.hidden = -HIDDEN; // time to get there
+        this.byHand = false;
       }
       this.stayed = stays;
       this.since = 0;
@@ -299,7 +314,7 @@ export class Camera {
     this.now += (Math.min(this.far, this.near) - this.now) * soft(this.byHand || this.alone < 1 ? 9 : 2.5);
     this.aside += (this.asideTo - this.aside) * soft(7);
     this.up += (this.upTo - this.up) * soft(7);
-    const free = this.reach(this.away(this), this.now) || NEAREST;
+    const free = this.reach(this.away(this), this.now, 0.05, this.at, this.room) || NEAREST;
     // quickly in front of a wall, slowly back again
     this.back += (free - this.back) * soft(free < this.back ? 18 : 4);
   }

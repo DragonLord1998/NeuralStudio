@@ -1,5 +1,5 @@
 // What a visitor sees, without a browser: the eye finds a free place for everything that is done at home, a blanket opens, covers and opens again,
-// and a loose cushion comes to lie under the head.
+// a loose cushion comes to lie under the head, and eyes close.
 //
 //     node tests/view.mjs [site]
 import { readFileSync } from 'node:fs';
@@ -9,10 +9,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   site = path.resolve(process.argv[2] || path.join(here, '..', 'site')),
   load = (f) => import(pathToFileURL(path.join(site, f)).href),
-  { Camera, using } = await load('camera.js'),
+  { Camera, standing, using } = await load('camera.js'),
   { Blanket } = await load('house/blanket.js'),
   { dress } = await load('bed.js'),
-  { Cushions } = await load('cushion.js'),
+  { Cushions, surfaces } = await load('cushion.js'),
   { personOf } = await load('house/person.js'),
   homes = Object.fromEntries(['flat', 'cabin'].map((h) => [h, JSON.parse(readFileSync(path.join(site, `rooms/${h}.json`)))]));
 let bad = 0;
@@ -57,6 +57,67 @@ for (const [home, aspect, name] of [
     others.length <= 0.01 * many,
     `${many - poor.length} of ${many}; ${[...new Set(poor)]}`,
   );
+}
+
+// ---- the eye on the way: from the balcony door through the hall into the bedroom, while a finger turns the view all the time, or not at all ----
+for (const [turning, name] of [
+  [0, 'comes along through a door'],
+  [0.02, 'a finger that turns the view does not lead it out of the room'],
+]) {
+  const plan = homes.flat,
+    c = new Camera();
+  c.enter(plan, 1366 / 1024);
+  c.aspect = 1366 / 1024;
+  const path = [
+    [0.5, 1.6],
+    [1.6, 0.2],
+    [-1.6, -0.8],
+    [-3.6, -0.8],
+    [-4.6, -0.6],
+  ];
+  c.at = [path[0][0], 0.95, path[0][1]];
+  let apart = 0,
+    longest = 0,
+    outside = 0;
+  const run = (x, z, front, seconds) => {
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      if (turning) c.turn(turning, 0);
+      c.step(1 / 30, [x(t / seconds), 0.95, z(t / seconds)], {
+        stays: null,
+        front,
+        points: () => standing([x(t / seconds), 0, z(t / seconds)], front),
+      });
+      const eye = c.at.map((v, k) => v + c.away(c)[k] * c.back),
+        there = c.spaceAt(eye);
+      if (there === c.spaceAt([1, 0, 3.3])) outside++;
+      apart = c.spaceAt(c.at) >= 0 && there !== c.spaceAt(c.at) ? apart + 1 / 30 : 0;
+      longest = Math.max(longest, apart);
+    }
+  };
+  if (turning)
+    run(
+      () => path[0][0],
+      () => path[0][1],
+      0,
+      12,
+    ); // once all the way round
+  for (let k = 1; k < path.length; k++) {
+    const [[ax, az], [bx, bz]] = [path[k - 1], path[k]];
+    run(
+      (u) => ax + (bx - ax) * u,
+      (u) => az + (bz - az) * u,
+      Math.atan2(bx - ax, bz - az),
+      Math.hypot(bx - ax, bz - az) / 1.2,
+    );
+  }
+  const [x, z] = path.at(-1);
+  run(
+    () => x,
+    () => z,
+    0,
+    6,
+  );
+  check(name, !outside && (turning > 0 || longest < 4), `${(outside / 30).toFixed(1)} s on the balcony, ${longest.toFixed(1)} s in another room`);
 }
 
 // ---- the blanket ----
@@ -147,9 +208,90 @@ if (m) {
     Math.hypot(middle[0] - head[0], middle[2] - head[2]) < 0.02 && top < head[1] + 0.02 && top > rest.seat[1],
     `${name}, its top ${(head[1] - top).toFixed(2)} m below the middle of the head`,
   );
+  const [bx, by, bz, , bh] = cushions.boxes.at(-1);
+  check('and hair can lie on it', Math.hypot(bx - middle[0], by - middle[1], bz - middle[2]) < 0.01 && Math.abs(by + bh / 2 - top) < 0.01);
 } else check('a cushion lies under the head', false);
 wait(null, head);
 check('it stays while somebody lies on it', carried.size === 1);
 wait(null, [0, 1.6, 0]);
 check('and stands in its place again afterwards', carried.size === 0);
+
+// a pillow is higher than its box, and round
+const pillow = surfaces([bed]).filter((b) => b[2] > 1),
+  tops = pillow.slice(-3).map((b) => b[1] + b[4] / 2);
+check(
+  'hair lies on the pillow that is drawn, not on its box',
+  tops.every((v, i) => v > (i ? tops[i - 1] : 0.64)) && tops[2] < 0.7,
+  tops.map((v) => v.toFixed(3)).join(' '),
+);
+
+// ---- the eyes ----
+const { readCharacter } = await load('shaders/glb.js'),
+  { Lids, Blink } = await load('lids.js');
+for (const who of ['alex', 'sam']) {
+  const file = readFileSync(path.join(site, `people/${who}.glb`)),
+    mesh = readCharacter(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)),
+    lids = new Lids(mesh),
+    still = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
+    moved = (closed) => {
+      const m = Float32Array.from({ length: 12 * lids.count }, (_, k) => still[k % 12]);
+      lids.turn(m, closed);
+      return mesh.points.map((_, i) => {
+        const p = i - (i % 3);
+        let sum = 0;
+        for (let k = 0; k < 4; k++) {
+          const o = 12 * mesh.bones[(4 * p) / 3 + k] + 4 * (i % 3);
+          sum += mesh.weights[(4 * p) / 3 + k] * (m[o] * mesh.points[p] + m[o + 1] * mesh.points[p + 1] + m[o + 2] * mesh.points[p + 2] + m[o + 3]);
+        }
+        return sum;
+      });
+    };
+  // how much of the front of the eyeballs one sees from ahead: rays along the view against skin and eyes
+  const seen = (closed) => {
+    const x = moved(closed),
+      [, ef, et] = mesh.parts.find(([name]) => name === 'eyes'),
+      balls = new Set(mesh.faces.subarray(3 * ef, 3 * et)),
+      ys = [...balls].map((i) => mesh.points[3 * i + 1]),
+      mid = (Math.min(...ys) + Math.max(...ys)) / 2,
+      cells = new Map();
+    mesh.parts.forEach(([name, a, b]) => {
+      if (name === 'lashes') return;
+      for (let f = 3 * a; f < 3 * b; f += 3) {
+        const [p, q, r] = [0, 1, 2].map((k) => [0, 1, 2].map((d) => (d < 2 ? 2000 : 1) * (x[3 * mesh.faces[f + k] + d] - (d === 1 ? mid : 0))));
+        if (Math.abs(p[1]) > 40 || Math.abs(p[0]) > 120) continue;
+        const area = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]);
+        for (let j = Math.ceil(Math.min(p[1], q[1], r[1])); j <= Math.max(p[1], q[1], r[1]); j++)
+          for (let i = Math.ceil(Math.min(p[0], q[0], r[0])); i <= Math.max(p[0], q[0], r[0]); i++) {
+            const u = ((i - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (j - p[1])) / area,
+              v = ((q[0] - p[0]) * (j - p[1]) - (i - p[0]) * (q[1] - p[1])) / area;
+            if (!(u >= 0 && v >= 0 && u + v <= 1)) continue;
+            const z = p[2] + u * (q[2] - p[2]) + v * (r[2] - p[2]),
+              key = j * 1000 + i;
+            if (!cells.has(key) || cells.get(key)[0] < z) cells.set(key, [z, name === 'eyes']);
+          }
+      }
+    });
+    return [...cells.values()].filter(([, eye]) => eye).length / 4; // square millimetres
+  };
+  const [open, shut] = [seen(0), seen(1)],
+    far = Math.max(...moved(0).map((v, i) => Math.abs(v - mesh.points[i])));
+  check(`${who}: new bones for the lids change nothing while the eyes are open`, far < 1e-6);
+  check(
+    `${who} can close both eyes`,
+    open > 150 && shut < 0.03 * open,
+    `${open.toFixed(0)} mm² of them are seen when open, ${shut.toFixed(1)} when closed`,
+  );
+}
+const blink = new Blink(() => 0.5);
+let times = 0,
+  most = 0,
+  before = 0;
+for (let t = 0; t < 30; t += 1 / 60) {
+  const now = blink.step(1 / 60, false);
+  if (now > 0.5 && before <= 0.5) times++;
+  before = now;
+}
+for (let t = 0; t < 3; t += 1 / 60) most = blink.step(1 / 60, true);
+for (let t = 0; t < 1; t += 1 / 60) before = blink.step(1 / 60, false);
+check('blinks, falls asleep and opens the eyes again', times >= 5 && times <= 12 && most === 1 && before === 0, `${times} times in 30 seconds`);
 process.exit(bad ? 1 : 0);

@@ -198,6 +198,31 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   check('a flick pushes', await until(() => ['balancing', 'stepping', 'falling'].includes(studio.state), null, 4000));
   check('and it finds its feet again', await until(() => studio.state === 'standing', null, 40000));
 
+  // somebody who walks is hard to hit: a press close beside is enough, and it comes along by the hand and forgets where it was going
+  const ring = () => page.evaluate(() => getComputedStyle(studio.scene.canvas).outlineStyle);
+  check('no frame round the picture after a press', (await ring()) === 'none');
+  await page.evaluate(() => studio.use('basin', 'wash'));
+  await until(() => studio.state === 'walking');
+  await wait(900);
+  const missed = await page.evaluate(() => {
+    const { scene, touch, person } = studio,
+      [x, y] = spot(person.joint('chest')),
+      way = (a, b) => scene.camera.constructor.ray(scene.seen, ...touch.where({ clientX: a, clientY: b }));
+    for (let far = 4; far < 200; far += 2)
+      for (const side of [-1, 1]) if (!person.pick(scene.seen.eye, way(x + side * far, y))) return [x + side * (far + 5), y];
+  });
+  await page.mouse.move(...missed);
+  await page.mouse.down();
+  const got = await page.evaluate(() => !!studio.touch.grip);
+  for (let i = 1; i <= 16; i++) await (page.mouse.move(missed[0] + 6 * i, missed[1] - 2 * i), wait(50));
+  check('a press close beside somebody who walks', got && (await until(() => studio.state === 'led', null, 4000)), `${got} ${await line()}`);
+  await page.mouse.up();
+  await until(() => studio.state === 'standing', null, 15000);
+  await wait(2500);
+  check('it has forgotten where it was going', await page.evaluate(() => studio.state === 'standing' && !studio.doing));
+  await page.keyboard.press('ArrowLeft');
+  check('with the keys there is a frame', (await ring()) === 'solid');
+
   // ---- a thing, the light, a movement ----
   await page.evaluate(() => studio.choices({ thing: 'lamp_hall' in studio.home.things ? 'lamp_hall' : 'floor_lamp', part: 'light' }, 400, 500));
   check('a thing offers what can be done with it', await page.evaluate(() => document.querySelectorAll('#choices button').length > 0));

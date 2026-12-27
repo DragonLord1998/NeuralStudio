@@ -90,6 +90,7 @@ class Studio {
       thing: (hit, x, y) => this.choices(hit, x, y),
       floor: (at) => (this.learnt(), this.world.say({ do: 'walk', at })),
       away: () => this.shut(),
+      walks: () => this.state === 'walking',
     });
     let last = performance.now();
     const picture = (now) => {
@@ -112,6 +113,7 @@ class Studio {
       turn = (this.turn = (this.turn || 0) + 1),
       { home, who } = set;
     this.doing = null;
+    this.asleep = false;
     this.moves = null;
     this.stand = null;
     this.world.clear();
@@ -140,13 +142,20 @@ class Studio {
       if (!this.world.shown) this.stand = Float32Array.from(about.stand[home]);
     } else this.file = file;
     if (!this.world.awake) this.status(`${this.name} is waking up. Look around meanwhile.`, 'busy');
+    else if (!this.doing) this.greet();
     this.refresh();
     this.ready();
   }
 
   // for whoever waits from outside: 'picture' when the home and somebody can be seen, 'world' when that somebody moves
   ready() {
+    this.rest();
     document.documentElement.dataset.ready = this.here !== this.turn ? (this.home ? 'home' : '') : this.world.awake ? 'world' : 'picture';
+  }
+
+  // nobody lives on while nobody can see it: in a hidden page, or before the first picture of them
+  rest() {
+    this.world.rest(document.hidden || this.here !== this.turn);
   }
 
   async fetchPerson(who) {
@@ -169,6 +178,7 @@ class Studio {
     this.person?.destroy();
     this.person = this.scene.person = person;
     this.here = turn;
+    this.scene.furnish();
     const { set } = this;
     person.drawing.look({ iris: set.iris, ...(set.tone === null ? {} : { tone: set.tone }) });
     if (set.hair) this.dye(set.hair);
@@ -191,7 +201,7 @@ class Studio {
     this.world.say({ do: 'day', evening: this.set.light === 'evening' });
     this.eye = null; // it may not have heard yet where the visitor is
     this.ready();
-    if (!this.doing) this.greet();
+    if (!this.doing && this.here === this.turn) this.greet();
     this.refresh();
     navigator.serviceWorker?.controller || this.store();
   }
@@ -225,7 +235,7 @@ class Studio {
     const { world, person, home, scene } = this,
       now = world.pose(dt) || this.stand;
     if (now && person) {
-      person.pose(now);
+      person.pose(now, dt, this.asleep);
       const n = 12 * person.count,
         holds = world.awake ? world.holds : null;
       if (this.held && this.held !== holds) home.carry(this.held, null);
@@ -260,6 +270,7 @@ class Studio {
       this.report();
     } else if (n.t === 'act') home?.phase(n.thing, n.what, n.phase);
     else if (n.t === 'part') home?.set(n.thing, n.part, n.to, n.seconds ? { seconds: n.seconds } : {});
+    else if (n.t === 'asleep') this.asleep = n.on;
     else if (n.t === 'note') this.status(`${n.text}.`, '', 5);
     else if (n.t === 'wrong') console.warn('the world did not accept something:', n.text);
     else if (n.t === 'state') {
@@ -520,6 +531,8 @@ $('sheet-shut').onclick = () => {
   from?.focus();
 };
 $('line-stop').onclick = () => studio.world.say({ do: 'stop' });
+addEventListener('keydown', () => (document.documentElement.dataset.keys = ''), true);
+addEventListener('pointerdown', () => delete document.documentElement.dataset.keys, true);
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!$('choices').hidden) return (studio.shut(), $('view').focus());
@@ -531,7 +544,7 @@ addEventListener('drop', (e) => {
   e.preventDefault();
   if (e.dataTransfer.files[0]) studio.bring(e.dataTransfer.files[0]);
 });
-document.addEventListener('visibilitychange', () => studio.world?.rest(document.hidden));
+document.addEventListener('visibilitychange', () => studio.world && studio.rest());
 
 studio.open().catch((e) => {
   console.error(e);

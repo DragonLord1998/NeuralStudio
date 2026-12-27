@@ -90,7 +90,12 @@ svg {
 #view.there {
   opacity: 1;
 }
-#view:focus-visible {
+#view:focus {
+  outline: none;
+}
+/* only for whoever uses the keys: a browser also shows it after a tap, because the tap moves the focus */
+[data-keys] #view:focus {
+  outline: 3px solid var(--own);
   outline-offset: -4px;
 }
 

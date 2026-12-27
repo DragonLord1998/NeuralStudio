@@ -23,6 +23,9 @@ FAR = 50.0  # metres: nothing in a home is further away
 HARDEST = 900.0  # newtons
 SLOWEST, FASTEST = 0.25, 3.0  # times the usual speed of a movement
 ALONE = 6.0  # seconds after the last touch until somebody who lives here goes on with the day
+SLEEPS = ("bed_sleep", "sleep_side", "sleep_restless")
+DROWSY = 4.0  # seconds until somebody who lies there and is left alone falls asleep
+BREATHS = 9.0  # a minute, asleep
 STANDS = 1.5  # seconds until it steps out of something it was pushed into
 REACH = 2.2  # metres: furniture further away cannot be bumped into
 SEES = 4.5  # metres: so close a visitor is looked at
@@ -61,6 +64,7 @@ class World:
         self.lift, self.lowering, self.within = 0.0, None, None  # the floor under its feet; the use of the bath that it stands in
         self.time, self.dt, self.heard, self.told = 0.0, 1 / 30, [], None
         self.alone, self.stood, self.took = 0.0, 0.0, None
+        self.lies, self.asleep = 0.0, False
         self.visitor, self.glance, self.meets = None, 0.0, True
         self.moments = 0
         self.parts = {}
@@ -176,15 +180,19 @@ class World:
         self.engine.touch(self.bone(m), place(m) - [0, self.lift, 0])
 
     def do_take(self, m):
-        """A hand is led, everything else is pulled. A light pull ends nothing: whoever sits stays there and goes on"""
+        """A hand is led, everything else is pulled. Whoever walks comes along by the nearer hand, wherever one takes hold of them, and forgets
+        where they were going. A light pull at somebody who sits or does something ends nothing"""
         b, at, e = self.bone(m), place(m) - [0, self.lift, 0], self.engine
         self.alone = 0.0
         side, u = self.arm.get(b), self.errand and self.errand.sits and self.errand.use
+        hands = {s: e.places[self.c.roles[f"hand_{s}"]] for s in "lr"}
+        if not side and e.walker.on and not e.settling:
+            side = min("lr", key=lambda s: np.linalg.norm(hands[s] - at))
         self.surround()
         if side and not e.busy and not self.within and not (u and u.get("lie")):
             self.drop()
-            self.took = side, e.places[self.c.roles[f"hand_{side}"]] - at
-            e.lead(side, at + self.took[1])
+            self.took = side, hands[side] - at
+            e.lead(side, hands[side])
         else:
             self.took = None, None
             e.hold(b, at)
@@ -358,8 +366,21 @@ class World:
             self.meets = self.day.dice.random() < (0.25 if busy else 0.7)
             self.glance = self.day.dice.uniform(2, 6)
         x, z, _ = self.engine.place_and_heading
-        near = self.visitor is not None and math.hypot(self.visitor[0] - x, self.visitor[2] - z) < SEES
+        near = self.visitor is not None and not self.asleep and math.hypot(self.visitor[0] - x, self.visitor[2] - z) < SEES
         self.engine.look(self.visitor if near and self.meets else None)
+
+    def rest(self):
+        """falls asleep in bed, and wakes when it gets up or is touched"""
+        now = self.errand
+        in_bed = getattr(now, "phase", None) == "loop" and now.use and now.use["clip"] in SLEEPS
+        self.lies = self.lies + self.dt if in_bed else 0.0
+        asleep = min(self.lies, self.alone) > DROWSY
+        if asleep != self.asleep:
+            self.asleep = asleep
+            self.tell(t="asleep", on=asleep)
+        if asleep:  # the engine breathes as somebody does who is awake: it is held back to the pace of sleep
+            soul = self.engine.soul
+            soul.phase -= self.dt * max(0.0, soul.air.x[0] - BREATHS) / 60 * soul.uneven[0]
 
     def while_using(self, u):
         """what a thing does to whoever uses it"""
@@ -381,6 +402,7 @@ class World:
         self.moments += 1
         if (e.busy or e.state == "led") and self.moments % 8 == 0:
             self.surround()
+        self.rest()
         self.gaze()
         e.step(dt)
         self.heard = e.events

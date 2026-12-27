@@ -31,7 +31,7 @@ python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHo
 - [x] Two free characters, Alex and Sam, or your own `.glb` with a skeleton; tone of the skin, colour of eyes and hair
 - [x] Movement: a list of 120 to search, with speed and blending; walking, being led, pushed and pulled, falling and getting up
 - [x] Home: a flat and a cabin, by day and in the evening, with 166 things to do
-- [x] It lives in the flat by itself
+- [x] It lives in the flat by itself, blinks, and closes its eyes when it sleeps
 - [x] Online as a page, with one command on your own computer, and without a connection from the second visit on
 - [ ] Body: muscles, breathing, heartbeat and soft tissue, from NeuralBody. Redness, sweat, water and cold can be set by hand already
 - [ ] Clothes: NeuralCloth moves them with PyTorch, which does not run in a browser. A version for WebGPU is being written
@@ -50,7 +50,7 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 | First visit | about 29 MB; later visits load only what has changed |
 | From opening the page (files from the same computer) until Alex moves | 10 s, and 14 to 24 s when the processor was busy with other work |
 | A picture of 1366 x 1024 points | 33 ms of the graphics card, so about 30 pictures a second at rest |
-| The same with 956 x 717 points, chosen by itself while something moves | 20 ms, 48 pictures a second |
+| The same with 956 x 717 points, chosen by itself while something moves | 22 ms, 44 pictures a second while walking; 26 ms, 37 while dancing; 33 ms, 30 close to the face |
 | One moment of the world (30 a second) while standing, while walking | 7 to 9 ms, 14 to 21 ms |
 | ... while balancing after a push (Node.js, the same files) | 42 ms, so it goes slower than real time there |
 | The engine in WebAssembly against the native one, 20 seconds with a push, a fall and getting up | never more than 0.2 mm apart |
@@ -60,7 +60,7 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 ```
 python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense
 node tests/engine.mjs                   # the engine in WebAssembly against the native one
-node tests/view.mjs                     # where the eye goes for each of the uses, how the blanket opens and covers, a cushion under the head
+node tests/view.mjs                     # where the eye goes for each of the uses, how the blanket opens and covers, a cushion under the head, closed eyes
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser
 ```

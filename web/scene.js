@@ -1,7 +1,7 @@
 // One picture after the other: the home, whoever is in it, and the size of the picture that this device can keep up with.
 import { createHome } from './house/home.js';
 import { dress } from './bed.js';
-import { Cushions } from './cushion.js';
+import { Cushions, surfaces } from './cushion.js';
 import { Camera } from './camera.js';
 
 const SAMPLES = 4,
@@ -50,10 +50,17 @@ export class Scene {
     for (const b of home.blankets) dress(b);
     this.cushions = new Cushions(home);
     this.lies = null;
+    this.furnish();
     this.light = null;
     this.camera.enter(home.plan, this.aspect);
     this.camera.leave(false);
     return home;
+  }
+
+  // What hair can lie on. Only when something has changed: each new list wakes the hair
+  furnish() {
+    const { home, person, cushions } = this;
+    if (home && person) person.drawing.values({ boxes: [...surfaces(home.plan.things), ...cushions.boxes], floor: 0 });
   }
 
   // doors that stand open, as boxes: one cannot look through them
@@ -135,7 +142,8 @@ export class Scene {
     const places = there ? person.places() : null;
     home.person(places);
     for (const b of home.blankets) b.look(places);
-    if (places) this.cushions.step(dt, this.lies, Math.hypot(...places.head.map((v, i) => v - places.hips[i])), places.head, this.held);
+    const laid = places && this.cushions.step(dt, this.lies, Math.hypot(...places.head.map((v, i) => v - places.hips[i])), places.head, this.held);
+    if (laid) this.furnish();
     const light = there && this.lightAt([there[0], Math.max(0.5, there[1] + 0.2), there[2]], dt);
     home.prepare(encoder, { dt, view: v.matrix, casters: cast ? [cast] : [], light });
     if (there)

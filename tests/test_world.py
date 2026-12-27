@@ -319,6 +319,71 @@ class Bed(unittest.TestCase):
     def test_from_the_other_side(self):
         self.lies("lie_far")
 
+    def test_falls_asleep_and_wakes_when_touched(self):
+        p = Page()
+        w, head = p.w, int(p.w.c.roles["head"])
+        w.say(dict(do="look", at=[-3.5, 1.5, 0.5]))
+        w.say(dict(do="use", thing="bed", what="lie"))
+        self.assertTrue(p.go(60, p.phase("loop")))
+        self.assertFalse(w.asleep)
+        self.assertTrue(p.go(6, lambda q: q.w.asleep))
+
+        def breaths(seconds):
+            n, was = 0, w.engine.soul.phase
+            for _ in range(int(seconds * 30)):
+                p.go(1 / 30)
+                n, was = n + (w.engine.soul.phase < was - 0.5), w.engine.soul.phase
+            return n * 60 / seconds
+
+        self.assertIn(round(breaths(40)), range(6, 12))  # in a minute
+        w.say(dict(do="touch", bone=head, at=w.engine.places[head].tolist()))
+        p.go(0.2)
+        self.assertFalse(w.asleep)
+        self.assertEqual([n["on"] for n in p.all("asleep")], [True, False])
+        self.assertTrue(p.go(8, lambda q: q.w.asleep))
+        w.say(dict(do="stop"))
+        self.assertTrue(p.go(1, lambda q: not q.w.asleep))
+
+
+class Held(unittest.TestCase):
+    """hands that take hold of it"""
+
+    def take(self, p, role, way=(0.0, 0.0, 0.0), seconds=0.0):
+        w = p.w
+        j = int(w.c.roles[role])
+        at = w.engine.places[j] + [0, w.lift, 0]
+        w.say(dict(do="take", bone=j, at=at.tolist()))
+        for k in range(int(seconds * 30)):
+            w.say(dict(do="to", at=(at + np.multiply(way, min(1, k / 30))).tolist()))
+            p.go(1 / 30)
+
+    def test_being_taken_counts_more_than_the_way_to_the_sofa(self):
+        for role in ("hand_l", "chest", "thigh_r"):  # by the hand, wherever one takes hold
+            with self.subTest(role):
+                p = Page()
+                p.w.say(dict(do="use", thing="sofa", what="sit"))
+                self.assertTrue(p.go(5, lambda q: q.w.engine.state == "walking"))
+                p.go(0.5)
+                self.take(p, role, (0.5, 0, 0), 2)
+                self.assertIsNone(p.w.errand)
+                self.assertEqual(p.w.engine.state, "led")
+                p.w.say(dict(do="free"))
+                self.assertTrue(p.go(20, lambda q: q.w.engine.state == "standing" and not q.w.engine.busy))
+                p.go(3)
+                self.assertFalse(p.all("doing", phase="in"), "it went on to the sofa")
+
+    def test_a_push_in_the_bath(self):
+        p = Page()
+        p.w.say(dict(do="use", thing="bathtub", what="shower"))
+        self.assertTrue(p.go(60, p.phase("loop")))
+        chest = int(p.w.c.roles["chest"])
+        p.w.say(dict(do="push", bone=chest, at=p.w.engine.places[chest].tolist(), way=[1, 0, 0.2], force=260))
+        out = lambda q: q.w.engine.state == "standing" and not q.w.errand and not q.w.within and q.w.lift == 0  # noqa: E731
+        self.assertTrue(p.go(60, lambda q: out(q) and q.time > 5))
+        p.go(3)
+        near = p.w.flat.near(p.place[:2])
+        self.assertLess(math.hypot(near[0] - p.place[0], near[1] - p.place[1]), 0.13, "it stands in something")
+
 
 class Prepared(unittest.TestCase):
     def test_begins_as_without_preparation(self):

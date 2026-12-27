@@ -1,5 +1,6 @@
 // Somebody in the picture: the skin of a .glb with the parts of NeuralShaders, moved by the bones of the world.
 import { createCharacter, makeHumanMarks, readCharacter } from './shaders/index.js';
+import { Blink, Lids } from './lids.js';
 import { shapeFrom } from './shape.js';
 
 export class Person {
@@ -10,6 +11,9 @@ export class Person {
       mesh = readCharacter(file);
     if (!mesh.marks && about.made === 'MakeHuman') mesh.marks = makeHumanMarks(mesh); // lips and nails, found by its layout
     if (shape) mesh.shape = shapeFrom(shape);
+    it.lids = new Lids(mesh);
+    it.blink = new Blink();
+    it.closed = 0;
     it.mesh = mesh;
     it.drawing = await createCharacter(device, options, mesh);
     it.know(about);
@@ -21,7 +25,8 @@ export class Person {
   know({ bones, roles }) {
     this.roles = roles;
     const at = new Map(bones.map((name, j) => [name, j]));
-    this.from = this.mesh.joints.map((name, k) => at.get(name) ?? k); // of each bone of the file: which one of the world
+    const { lids } = this;
+    this.from = this.mesh.joints.map((name, k) => at.get(name) ?? (lids.able && k >= lids.first ? at.get(this.mesh.joints[lids.head]) : k)); // of each bone of the file: which one of the world
     this.same = this.from.every((j, k) => j === k);
     this.count = bones.length;
     const own = new Map(this.mesh.joints.map((name, k) => [name, k]));
@@ -31,14 +36,15 @@ export class Person {
     });
   }
 
-  // bones x 12, as the world counts them
-  pose(numbers) {
+  // bones x 12, as the world counts them. dt: seconds since the last picture; the eyes are closed while it sleeps, and now and then for a moment
+  pose(numbers, dt = 0, asleep = false) {
     this.numbers = numbers;
     let m = numbers.subarray(0, 12 * this.count);
     if (!this.same) {
       m = new Float32Array(12 * this.from.length);
       this.from.forEach((j, k) => m.set(numbers.subarray(12 * j, 12 * j + 12), 12 * k));
     }
+    if (this.lids.able) this.lids.turn(m, (this.closed = this.blink.step(dt, asleep)));
     this.own = m;
     this.skin = null;
     this.drawing.pose(m);

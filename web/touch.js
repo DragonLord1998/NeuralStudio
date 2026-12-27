@@ -6,10 +6,12 @@ import { dot } from './house/math.js';
 const STILL = 8, // pixels: less is a tap
   QUICK = 170, // milliseconds: a move that ends earlier is a push
   STRONG = 260, // newtons for a flick of one metre a second
-  HARDEST = 750;
+  HARDEST = 750,
+  BESIDE = { touch: 22, pen: 14, mouse: 10 }, // pixels: so far beside the figure still counts as on it, for a finger more than for a mouse
+  ROUND = 12; // places round the finger that are tried
 
 export class Touch {
-  // on: { say(message), thing(hit, x, y), floor(place), away() }
+  // on: { say(message), thing(hit, x, y), floor(place), away(), walks() }
   constructor(scene, on) {
     Object.assign(this, { scene, on, down: new Map(), grip: null, apart: 0 });
     const c = scene.canvas;
@@ -53,12 +55,34 @@ export class Touch {
       return;
     }
     if (down.size > 1) return;
-    const way = Camera.ray(v, ...this.where(e)),
-      thing = scene.home.pick(v.eye, way),
-      skin = scene.camera.outside ? null : scene.person?.pick(v.eye, way);
-    this.thing = thing;
-    this.grip = skin && (!thing || skin.far < thing.far + 0.03) ? { ...skin, deep: skin.far * dot(way, v.ahead), from: skin.at, taken: false } : null;
+    this.thing = scene.home.pick(v.eye, Camera.ray(v, ...this.where(e)));
+    const skin = scene.camera.outside || !scene.person ? null : this.meets(e);
+    this.grip = skin && { ...skin, from: skin.at, taken: false };
     if (this.grip) this.timer = setTimeout(() => this.take(), QUICK);
+  }
+
+  // Where a finger meets the figure: under it, or else close beside it. If there is a thing under the finger that one can use, that is what is
+  // meant, unless the figure walks: then it is hard to hit.
+  meets(e) {
+    const { scene } = this,
+      { eye, ahead } = scene.seen,
+      at = (dx, dy) => {
+        const way = Camera.ray(scene.seen, ...this.where({ clientX: e.clientX + dx, clientY: e.clientY + dy })),
+          skin = scene.person.pick(eye, way),
+          thing = skin && scene.home.pick(eye, way);
+        return skin && (!thing || skin.far < thing.far + 0.03) ? { ...skin, deep: skin.far * dot(way, ahead) } : null;
+      },
+      hit = at(0, 0),
+      far = BESIDE[e.pointerType] || BESIDE.mouse,
+      meant = this.thing && this.thing.thing !== 'room' && this.thing.kind !== 'rug';
+    if (hit || (meant && !this.on.walks())) return hit;
+    for (const part of [0.5, 1])
+      for (let k = 0; k < ROUND; k++) {
+        const a = (2 * Math.PI * k) / ROUND,
+          near = at(Math.cos(a) * far * part, Math.sin(a) * far * part);
+        if (near) return near;
+      }
+    return null;
   }
 
   take() {
