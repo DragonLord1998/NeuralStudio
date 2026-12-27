@@ -8,7 +8,6 @@ from neuralbody.breathing import Breath
 USUAL = 1.70  # metres; NeuralBody's numbers for lungs are for somebody of this height
 STANDING = 0.2  # what the engine calls the work of somebody who only stands: that costs next to nothing
 HARD = 1.8  # times what is on top of it: a walk is then a fifth of the most somebody can do for minutes, jumping a third and more
-FASTER = 0.4  # NeuralBody makes breaths deeper first and faster only in hard work. Here the same air goes into both from the start
 DEEPEST = 3.2  # times a quiet breath; shoulders would go up to the ears
 ASLEEP = 9.0  # breaths a minute
 FOLLOWS = 3.0  # seconds
@@ -41,10 +40,9 @@ class Lungs:
     def to(self, _, dt):
         """the engine asks for the next moment, and says what it would have done"""
         self.breath.step(self.work, dt)
-        more = max(0.1, self.breath.rate * self.breath.depth / (self.quiet[0] * self.quiet[1]))
-        rate, deep = self.quiet[0] * more**FASTER, more ** (1 - FASTER)
+        rate, deep = self.breath.rate, self.breath.depth / self.quiet[1]
         if self.asleep:
-            rate, deep = ASLEEP, 0.9 * more * self.quiet[0] / ASLEEP
+            rate, deep = ASLEEP, 0.9 * deep * rate / ASLEEP  # a little less air than awake
         t = 1 - math.exp(-dt / FOLLOWS)
         self.x = [self.x[0] + t * (rate - self.x[0]), self.x[1] + t * (min(deep, DEEPEST) - self.x[1])]
         return self.x[0], self.x[1] * self.much

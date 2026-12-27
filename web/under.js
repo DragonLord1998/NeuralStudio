@@ -3,8 +3,6 @@
 import { Tissue } from './body/tissue.js';
 import { places } from './shaders/mesh.js';
 
-const WAY = 0.5, // of the way NeuralBody lets a place go: beyond that the skin of a large soft part creases in a jump
-  EVENED = 20; // times the skin is evened out: the soft layer has a point every 20 mm, and between two of them skin must not fold over itself
 const SOFTEST = 1.9; // times softer than the file, together with what a place is already: NeuralBody was trained up to 1.7
 
 function read(buffer) {
@@ -67,7 +65,6 @@ export class Under {
     this.tissue = new Flesh(d.tissue.buffer, d.bears);
     this.n = mesh.points.length / 3;
     if (this.tissue.offset.length !== 3 * this.n) throw Error('the soft parts were made for another file');
-    this.tissue.d.most.forEach((v, i, most) => (most[i] = WAY * v));
     this.own = this.tissue.d.hold.slice(); // what each place bears of its weight in the file
     this.network = this.tissue.network;
     this.mesh = mesh;
@@ -97,62 +94,11 @@ export class Under {
     this.at = Uint32Array.from({ length: this.n }, (_, i) => i).filter((i) => turns[to[i]]);
     this.moving = this.at.filter((i) => moves[to[i]]);
     this.to = to;
-    this.beside(moves);
     this.sum = new Float32Array(3 * many);
     this.x = Float32Array.from(points);
     this.flat = this.sums(this.x).slice(); // the normals of the file are smoother than those of its faces, so only what changes is added to them
     this.home = Float32Array.from(normals);
     this.by = new Float32Array(3 * this.n);
-  }
-
-  // the places that move, and which places lie round each of them
-  beside(moves) {
-    const { faces, to, moving } = this,
-      number = new Map(),
-      round = [];
-    for (const i of moving) if (!number.has(to[i])) (number.set(to[i], round.length), round.push(new Set()));
-    const still = round.length; // one more place stands for all that never move
-    for (let k = 0; k < faces.length; k++) {
-      const a = to[faces[k]],
-        b = to[faces[k % 3 < 2 ? k + 1 : k - 2]];
-      if (a === b) continue;
-      if (moves[a]) round[number.get(a)].add(moves[b] ? number.get(b) : `still ${b}`);
-      if (moves[b]) round[number.get(b)].add(moves[a] ? number.get(a) : `still ${a}`);
-    }
-    this.place = Uint32Array.from(moving, (i) => number.get(to[i]));
-    this.round_at = new Uint32Array(still + 1);
-    round.forEach((s, p) => (this.round_at[p + 1] = this.round_at[p] + s.size));
-    this.round = Uint32Array.from(round.flatMap((s) => [...s].map((v) => (typeof v === 'string' ? still : v))));
-    this.ways = [new Float32Array(3 * still + 3), new Float32Array(3 * still + 3)];
-  }
-
-  // every place goes a little more the way of those round it
-  even(by) {
-    const { moving, place, round, round_at } = this,
-      many = round_at.length - 1;
-    let [now, next] = this.ways;
-    for (let k = 0; k < moving.length; k++) for (let q = 0; q < 3; q++) now[3 * place[k] + q] = by[3 * moving[k] + q];
-    for (let times = 0; times < EVENED; times++) {
-      for (let p = 0; p < many; p++) {
-        let x = 0,
-          y = 0,
-          z = 0;
-        const from = round_at[p],
-          to = round_at[p + 1],
-          much = 0.6 / (to - from);
-        for (let k = from; k < to; k++) {
-          const o = 3 * round[k];
-          x += now[o];
-          y += now[o + 1];
-          z += now[o + 2];
-        }
-        next[3 * p] = 0.4 * now[3 * p] + much * x;
-        next[3 * p + 1] = 0.4 * now[3 * p + 1] + much * y;
-        next[3 * p + 2] = 0.4 * now[3 * p + 2] + much * z;
-      }
-      [now, next] = [next, now];
-    }
-    for (let k = 0; k < moving.length; k++) for (let q = 0; q < 3; q++) by[3 * moving[k] + q] = now[3 * place[k] + q];
   }
 
   // normals of the places that can turn, from the faces
@@ -249,7 +195,6 @@ export class Under {
     const { moving, at, x, flat, home } = this,
       points = this.mesh.points;
     by.set(this.tissue.step(matrices, dt));
-    this.even(by);
     this.breathe(air, by);
     for (let k = 0; k < moving.length; k++) for (let i = 3 * moving[k], e = i + 3; i < e; i++) x[i] = points[i] + by[i];
     const turned = this.sums(x);

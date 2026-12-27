@@ -52,7 +52,7 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 | From opening the page (files from the same computer) until Alex moves | 5 to 6 s, and 14 to 24 s when the processor was busy with other work |
 | A picture of 1366 x 1024 points | 33 ms of the graphics card, so about 30 pictures a second at rest |
 | The same with 956 x 717 points, chosen by itself while something moves | 22 ms, 44 pictures a second while walking; 26 ms, 37 while dancing; 33 ms, 30 close to the face |
-| Soft parts and breath, for each moment, in a worker of their own | 9 to 14 ms; pictures a second stay the same within 3 % |
+| Soft parts and breath, for each moment, in a worker of their own | 6 to 7 ms; pictures a second stay the same within 3 % |
 | One moment of the world (30 a second) while standing, while walking | 7 to 9 ms, 14 to 21 ms |
 | ... while balancing after a push (Node.js, the same files) | 42 ms, so it goes slower than real time there |
 | On the floor after a hard push, until getting up begins | 2 to 4 s |

@@ -107,9 +107,8 @@ What NeuralBody has to find out about a body needs SciPy and seconds, so `tools/
 - Flesh follows the moments of the world, thirty a second, not the pictures: bones that are blended between two moments go in straight lines with corners, and each corner would be a jolt. `web/soft.js` blends two skins the way `web/world.js` blends two poses. The picture is a little more than a moment behind the world, so the skin is there in time.
 - `js/tissue.js` has one firmness, the one of its file. `Under.firm` is `Tissue.tense` of the Python side: other numbers for each spring, from the same small network. No place gets more than 1.9 times softer than NeuralBody's table; it was trained up to 1.7.
 - Movements are less smooth than flesh would have them. A foot that is set down stops within one moment, and one of the ready movements has a jolt of 87 g in a leg. What pulls at a place is limited to 1.5 g, on the legs to 0.5 g.
-- The soft layer has a point every 20 mm, and in a jump two neighbours could go so different ways that the skin between them folded over itself. `under.js` lets a place go half as far as NeuralBody does and evens the skin out afterwards (`even`).
 - A device that needs more than 18 ms for a moment gets the springs without the network.
-- `Breath` of NeuralBody makes breaths deeper first and faster only in hard work. `neuralstudio/lungs.py` takes its amount of air and shares it out between both from the start. It takes the place of the engine's own numbers (`engine.soul.air`), so chest, shoulders and skin breathe together. How hard somebody works is what the engine says of its joints.
+- `neuralstudio/lungs.py` asks `Breath` of NeuralBody how fast and deep somebody breathes, keeps the depth below 3.2 quiet breaths (shoulders would go up to the ears) and slows it down in sleep. It takes the place of the engine's own numbers (`engine.soul.air`), so chest, shoulders and skin breathe together. How hard somebody works is what the engine says of its joints.
 
 ## Not here yet
 
