@@ -2,6 +2,7 @@
 // In come { t: 'start', name, mesh, soft }, { t: 'firm', soft } and { t: 'moment', time, matrices, air, by, normals }, the last two to be used again.
 // Out go { t: 'ready', files }, { t: 'none', text } and { t: 'skin', time, by, normals, ms }.
 import { unpacked } from './files.js';
+import { expect, handed } from './parts.js';
 
 const SLOW = 18, // milliseconds for a moment, of the 33 there are; above that the network is left out
   SEEN = 60; // moments that are looked at for this
@@ -9,6 +10,7 @@ let under = null,
   last = null,
   costs = [];
 
+expect(['NeuralBody', 'NeuralShaders']);
 async function start({ name, mesh, soft }) {
   const { Under } = await import('./under.js'), // not above: what is said to a worker that still waits for a part is lost
     file = await unpacked(`people/${name}.soft.gz`, 'low');
@@ -18,6 +20,7 @@ async function start({ name, mesh, soft }) {
 }
 
 onmessage = ({ data: m }) => {
+  if (m.t === 'part') return handed(m);
   if (m.t === 'start') return void start(m).catch((e) => postMessage({ t: 'none', text: e.message }));
   if (!under) return;
   if (m.t === 'firm') return under.firm(m.soft);

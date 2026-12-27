@@ -19,7 +19,6 @@ from nce import living
 from . import held, measure, people
 from .day import PAUSE, Day
 from .errand import Broken, Errand
-from .lungs import Lungs
 
 FAR = 50.0  # metres: nothing in a home is further away
 HARDEST = 900.0  # newtons
@@ -37,6 +36,12 @@ FREE = 1.8  # metres of floor that somebody needs who is pushed
 STANDS = 1.5  # seconds until it steps out of something it was pushed into
 REACH = 2.2  # metres: furniture further away cannot be bumped into
 SEES = 4.5  # metres: so close a visitor is looked at
+
+
+try:
+    from .lungs import Lungs
+except ImportError:  # NeuralBody is not there: then somebody breathes as the engine has it
+    Lungs = None
 
 
 class Wrong(ValueError):
@@ -67,7 +72,7 @@ class World:
         self.c = people.load(character) if isinstance(character, (bytes, bytearray, memoryview)) else character
         self.out, self.files, self.asked = [], {}, set()
         self.engine = people.engine(self.c, kept)
-        self.lungs = Lungs(self.engine, float(self.c.height))
+        self.lungs = Lungs and Lungs(self.engine, float(self.c.height))
         self.day, self.live, self.wait, self.evening = Day(seed), False, 0.0, False
         self.errand = self.after = None
         self.lift, self.lowering, self.within = 0.0, None, None  # the floor under its feet; the use of the bath that it stands in
@@ -146,7 +151,8 @@ class World:
             self.do_stop(m)
 
     def do_breathe(self, m):
-        self.lungs.much = number(m, "much", 0, 2)
+        if self.lungs:
+            self.lungs.much = number(m, "much", 0, 2)
 
     def do_day(self, m):
         self.evening = bool(m.get("evening"))
@@ -405,7 +411,9 @@ class World:
         self.lies = self.lies + self.dt if in_bed else 0.0
         asleep = min(self.lies, self.alone) > DROWSY
         if asleep != self.asleep:
-            self.asleep = self.lungs.asleep = asleep
+            self.asleep = asleep
+            if self.lungs:
+                self.lungs.asleep = asleep
             self.tell(t="asleep", on=asleep)
 
     def while_using(self, u):
@@ -438,7 +446,7 @@ class World:
         if e.events or now != self.told:
             self.told = now
             self.tell(t="state", **now, events=[n for n, _ in e.events])
-        if self.moments % 30 == 0:
+        if self.lungs and self.moments % 30 == 0:
             self.tell(t="breath", rate=round(self.lungs.x[0], 1), litres=round(self.lungs.x[1] * self.lungs.quiet[1] * 1000, 2))
         self.pose()
 
@@ -496,7 +504,7 @@ class World:
         """how the bones lie now: bones x 12 numbers that carry the points of the file into the room, and 12 more for what it holds"""
         e, holds = self.engine, self.errand.holds if self.errand else None
         M = np.array(e.matrices, np.float32)
-        head = dict(t="pose", time=round(self.time, 4), air=round(self.lungs.air, 4))
+        head = dict(t="pose", time=round(self.time, 4), air=round(self.lungs.air, 4) if self.lungs else 0.0)
         if holds:
             H = held.matrix(self.c, e.turns, e.places, holds, self.flat.things.get(holds))
             M = np.concatenate((M, H[None].astype(np.float32)))

@@ -4,7 +4,8 @@
 //   node tests/page.js [folder of the site] [folder for pictures]
 //
 //   CHROMIUM  a browser of your own instead of the one Playwright brings
-const path = require('node:path'),
+const fs = require('node:fs'),
+  path = require('node:path'),
   { chromium } = require(process.env.PLAYWRIGHT || 'playwright'),
   { ARGS, serve } = require('./server.js');
 
@@ -120,23 +121,50 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
       'the breath can be read',
       await until(() => /^\d+ breaths a minute, \d\.\d litres each$/.test(document.getElementById('breaths').textContent)),
     );
-    const reach = () => page.evaluate(() => 1000 * studio.person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0)),
-      before = await reach();
-    await page.getByLabel('Softness').fill('1');
-    await wait(1500);
-    const after = await reach();
-    check('softer parts hang lower', after > before + 3, `${before.toFixed(0)}, then ${after.toFixed(0)} mm`);
+    // While the breath is held: the skin goes up with the chest, by nearly as much as softer parts hang lower. A slow device has springs alone,
+    // which give less. In Node, with these two settings, Alex hangs 7.2 mm lower with the network and 3.3 mm with springs alone
+    await page.getByLabel('Breath').fill('0');
+    const hang = () => page.evaluate(() => [1000 * studio.person.by.reduce((m, v) => Math.max(m, Math.abs(v)), 0), studio.person.soft.alone]);
+    let before, after;
+    do {
+      await page.getByLabel('Softness').fill('0.5');
+      await wait(1500);
+      before = await hang();
+      await page.getByLabel('Softness').fill('1');
+      await wait(1500);
+      after = await hang();
+    } while (after[1] && !before[1]); // it has just found out that it is slow: once more
+    check(
+      'softer parts hang lower',
+      before[1] === after[1] && after[0] > before[0] + (after[1] ? 2.5 : 5),
+      `${before[0].toFixed(1)}, then ${after[0].toFixed(1)} mm, ${after[1] ? 'springs alone' : 'with the network'}`,
+    );
     await page.getByLabel('Softness').fill('0.5');
+    await page.getByLabel('Breath').fill('1');
   }
   await page.keyboard.press('Escape');
   check('Escape closes the sheet', await page.evaluate(() => document.getElementById('sheet').hidden));
 
-  const twice = sent.files.filter((f, i) => sent.files.indexOf(f) !== i);
   check(
     'what was worked out beforehand is used',
     ['shape', 'body', 'soft.gz'].every((k) => sent.files.includes(`NeuralStudio/people/alex.${k}`)),
   );
-  check('nothing is loaded twice', !twice.length, [...new Set(twice)].join(' '));
+  // Counted per thread: threads share no modules, so one that the page and a worker use is loaded by each of them. All else comes once. What a
+  // worker imports in its first lines is loaded in the name of the page and missing in its own list, so that is read from the files
+  const imports = (file, seen = new Set()) => {
+      if (seen.has(file)) return seen;
+      seen.add(file);
+      for (const [, next] of fs.readFileSync(path.join(site, file), 'utf8').matchAll(/^import .*from '(\..+)';$/gm))
+        imports(path.posix.join(path.posix.dirname(file), next), seen);
+      return seen;
+    },
+    lists = await page.evaluate(() => [performance.getEntriesByType('resource').map((e) => e.name), studio.files || [], studio.more || []]),
+    threads = lists.map((names) => new Set(names.map((name) => name.replace(address.replace('NeuralStudio/', ''), ''))));
+  ['worker', 'soft_worker'].forEach((name, k) => imports(`web/${name}.js`).forEach((f) => threads[k + 1].add(`NeuralStudio/${f}`)));
+  const times = (f) => sent.files.filter((other) => other === f).length,
+    users = (f) => threads.filter((files) => files.has(f)).length,
+    twice = [...new Set(sent.files)].filter((f) => times(f) > (f.endsWith('js') ? Math.max(1, users(f)) : 1));
+  check('no thread loads anything twice', !twice.length, twice.map((f) => `${f} ${times(f)} times for ${users(f)}`).join(', '));
 
   // ---- things are used ----
   await page.evaluate(() => studio.use('sofa', 'sit'));
@@ -178,7 +206,8 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await page.evaluate(() => {
     const { camera } = studio.scene;
     camera.mine();
-    Object.assign(camera, { far: 3, ...camera.choose(studio.person.sights(), studio.person.front), near: Infinity });
+    const { points, front } = camera.figure(false);
+    Object.assign(camera, { far: 3, ...camera.choose(points(), front), near: Infinity });
   });
   await wait(1500);
   const hand = await page.evaluate(() => spot(studio.person.joint('hand_l').map((v, i) => v + (studio.person.joint('index_1_l')[i] - v) * 0.6)));
@@ -203,19 +232,24 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await page.evaluate(() => studio.use('basin', 'wash'));
   await until(() => studio.state === 'walking');
   await wait(900);
-  const missed = await page.evaluate(() => {
+  // the place is measured and pressed in one go, so the world does not go on in between
+  const got = await page.evaluate(() => {
     const { scene, touch, person } = studio,
       [x, y] = spot(person.joint('chest')),
       way = (a, b) => scene.camera.constructor.ray(scene.seen, ...touch.where({ clientX: a, clientY: b }));
+    window.finger = (type, clientX, clientY) =>
+      scene.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', clientX, clientY, buttons: 1, bubbles: true }));
     for (let far = 4; far < 200; far += 2)
-      for (const side of [-1, 1]) if (!person.pick(scene.seen.eye, way(x + side * far, y))) return [x + side * (far + 5), y];
+      for (const side of [-1, 1])
+        if (!person.pick(scene.seen.eye, way(x + side * far, y))) {
+          window.beside = [x + side * (far + 5), y];
+          finger('pointerdown', ...beside);
+          return !!touch.grip;
+        }
   });
-  await page.mouse.move(...missed);
-  await page.mouse.down();
-  const got = await page.evaluate(() => !!studio.touch.grip);
-  for (let i = 1; i <= 16; i++) await (page.mouse.move(missed[0] + 6 * i, missed[1] - 2 * i), wait(50));
+  for (let i = 1; i <= 16; i++) await (page.evaluate((k) => finger('pointermove', beside[0] + 6 * k, beside[1] - 2 * k), i), wait(50));
   check('a press close beside somebody who walks', got && (await until(() => studio.state === 'led', null, 4000)), `${got} ${await line()}`);
-  await page.mouse.up();
+  await page.evaluate(() => finger('pointerup', beside[0] + 96, beside[1] - 32));
   await until(() => studio.state === 'standing', null, 15000);
   await wait(2500);
   check('it has forgotten where it was going', await page.evaluate(() => studio.state === 'standing' && !studio.doing));
@@ -231,8 +265,15 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     camera.view = (...a) => {
       const seen = view(...a);
       if (studio.scene.low) {
-        const most = ['head', 'chest'].map((role) => [studio.person.joint(role), 1]);
-        falls.push([camera.shows(seen.eye, most, [...camera.boxes, ...camera.doors]) === 1 && !camera.outsideOf(seen, most), seen.eye[1]]);
+        const places = ['head', 'chest'].map((role) => [studio.person.joint(role), 1]),
+          hidden = camera.shows(seen.eye, places, [...camera.boxes, ...camera.doors]) < 1,
+          why = hidden ? 'hidden' : camera.outsideOf(seen, places) ? 'outside the picture' : '';
+        falls.push([
+          !why,
+          seen.eye[1],
+          performance.now(),
+          why && `${why} from ${seen.eye.map((v) => v.toFixed(2))} at ${places[0][0].map((v) => v.toFixed(2))}`,
+        ]);
       }
       return seen;
     };
@@ -252,14 +293,18 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     floor = (Date.now() - down) / 1000;
   }
   check('up again', (await until(() => studio.state === 'standing', null, 40000)) && floor < 7, `${floor.toFixed(1)} s on the floor`);
-  const [sight, first, low, many] = await page.evaluate(() => {
-    const high = falls.map((f) => f[1]);
-    return [falls.filter((f) => f[0]).length / falls.length, high[0], high.toSorted((a, b) => a - b)[Math.floor(high.length / 20)], high.length];
-  });
+  // the eye of NeuralHome promises: from above 0.9 m it does not go lower than that, once the first 0.4 s of a fall are over
+  const [sight, first, low, many, why] = await page.evaluate(() => [
+    falls.filter((f) => f[0]).length / falls.length,
+    falls[0]?.[1],
+    Math.min(...falls.filter((f) => f[2] > falls[0][2] + 400).map((f) => f[1])),
+    falls.length,
+    falls.filter((f, k) => f[3] && !falls[k - 1]?.[3]).map((f) => `${((f[2] - falls[0][2]) / 1000).toFixed(1)} s: ${f[3]}`), // whenever it is lost from sight
+  ]);
   check(
     'head and chest were in sight, from above',
-    !many || (sight > 0.9 && low > 1),
-    `${(100 * sight).toFixed(0)} % of ${many} pictures, eye above ${low?.toFixed(2)} m, ${first?.toFixed(2)} m when it began`,
+    !many || (sight > 0.9 && first > 0.9 && low > 0.9),
+    `${(100 * sight).toFixed(0)} % of ${many} pictures, eye above ${low?.toFixed(2)} m, ${first?.toFixed(2)} m when it began. ${why.join('; ')}`,
   );
 
   // ---- a thing, the light, a movement ----

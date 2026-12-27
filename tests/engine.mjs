@@ -27,6 +27,10 @@ let bad = 0;
       _loadSnapshot: new Uint8Array(gunzipSync(readFileSync(path.join(site, 'engine/pyodide/start.bin.gz')))),
     });
   p.unpackArchive(new Uint8Array(readFileSync(path.join(site, 'engine/python.zip'))), 'zip', { extractDir: '/world' });
+  const engine = path.join(here, '../../NeuralCharacterEngine'); // as the page fetches it
+  p.FS.mkdir('/world/nce');
+  for (const f of JSON.parse(readFileSync(path.join(engine, 'browser.json'))).python.nce.files)
+    p.FS.writeFile(`/world/nce/${f}`, readFileSync(path.join(engine, 'nce', f)));
   p.FS.writeFile('/world/trial.py', readFileSync(trial));
   p.FS.writeFile('/c.glb', readFileSync(character));
   p.globals.set(

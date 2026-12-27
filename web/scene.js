@@ -1,10 +1,7 @@
 // One picture after the other: the home, whoever is in it, and the size of the picture that this device can keep up with.
-import { dress } from './bed.js';
-import { Cushions, surfaces } from './cushion.js';
-import { Camera } from './camera.js';
 import { at, load } from './parts.js';
 
-const { createHome } = await load('NeuralHome', 'home');
+const [{ createHome }, { Eye }] = await Promise.all([load('NeuralHome', 'home'), load('NeuralHome', 'eye')]);
 
 const SAMPLES = 4,
   DEPTH = 'depth24plus',
@@ -31,10 +28,8 @@ export class Scene {
       device,
       context,
       format,
-      camera: new Camera(),
-      stays: null,
-      spot: null,
-      lies: null, // the use for which somebody lies down
+      camera: null, // the eye of the visitor; it comes with the first home
+      low: false, // somebody falls, lies on the floor or gets up
       home: null,
       person: null,
       fit: new Fit(),
@@ -49,37 +44,18 @@ export class Scene {
     const home = await createHome(this.device, { ...this.options, plan: name, base: at('NeuralHome', 'home/'), progress });
     this.home?.destroy();
     this.home = home;
-    for (const b of home.blankets) dress(b);
-    this.cushions = new Cushions(home);
-    this.lies = null;
+    home.on('surfaces', () => this.furnish());
     this.furnish();
     this.light = null;
-    this.camera.enter(home.plan, this.aspect);
-    this.camera.leave(false);
+    if (this.camera) this.camera.enter(home, this.aspect);
+    else this.camera = new Eye(home, this.aspect);
     return home;
   }
 
   // What hair can lie on. Only when something has changed: each new list wakes the hair
   furnish() {
-    const { home, person, cushions } = this;
-    if (home && person) person.drawing.values({ boxes: [...surfaces(home.plan.things), ...cushions.boxes], floor: 0 });
-  }
-
-  // doors that stand open, as boxes: one cannot look through them
-  leaves() {
-    const { home } = this;
-    return home.plan.things.flatMap((t) => {
-      const leaf = t.kind === 'door' && t.parts.find((p) => p.id === 'leaf' && p.kind === 'hinge'),
-        open = leaf && home.at(t.id, 'leaf');
-      if (!leaf || open < 0.05) return [];
-      const [px, , pz] = leaf.pivot,
-        along = Math.abs(t.at[0] - px) > Math.abs(t.at[2] - pz) ? [Math.sign(t.at[0] - px), 0] : [0, Math.sign(t.at[2] - pz)],
-        a = leaf.from + (leaf.to - leaf.from) * open,
-        x = along[0] * Math.cos(a) + along[1] * Math.sin(a),
-        z = along[1] * Math.cos(a) - along[0] * Math.sin(a),
-        w = t.size[0] / 2;
-      return [{ x: px + x * w, y: t.size[1] / 2, z: pz + z * w, w, h: t.size[1] / 2, d: 0.03, s: -z, c: x }];
-    });
+    const { home, person } = this;
+    if (home && person) person.drawing.values({ boxes: home.surfaces, floor: 0 });
   }
 
   size() {
@@ -132,22 +108,14 @@ export class Scene {
   draw(dt) {
     const { home, person, camera, device } = this;
     const there = person?.numbers && person.middle;
-    camera.doors = this.leaves();
-    const middle = there && (this.low ? person.trunk : there),
-      points = () => (!this.low && this.spot) || person.sights();
-    camera.step(dt, middle || null, there ? { stays: this.stays, front: person.front, low: this.low, points } : null);
+    home.person(there ? person.places() : null);
+    camera.step(dt, this.low);
     const v = (this.seen = camera.view(this.aspect));
     this.fit.mode = this.moves(dt, v) ? 'moving' : 'still';
     this.size();
     const encoder = device.createCommandEncoder(),
       time = performance.now() / 1000,
       cast = there && ((pass, { matrix }) => person.drawing.cast(pass, Float32Array.from(matrix)));
-    home.outside = camera.outside ? camera.middle : null;
-    const places = there ? person.places() : null;
-    home.person(places);
-    for (const b of home.blankets) b.look(places);
-    const laid = places && this.cushions.step(dt, this.lies, Math.hypot(...places.head.map((v, i) => v - places.hips[i])), places.head, this.held);
-    if (laid) this.furnish();
     const light = there && this.lightAt([there[0], Math.max(0.5, there[1] + 0.2), there[2]], dt);
     home.prepare(encoder, { dt, view: v.matrix, casters: cast ? [cast] : [], light });
     if (there)

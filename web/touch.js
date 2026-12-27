@@ -1,9 +1,8 @@
 // Fingers, mouse and keys on the picture. One finger on the figure: a tap touches, a drag pulls it or leads it by the hand, a swipe pushes.
 // One finger anywhere else turns the view, a tap there uses a thing or sends the figure to a place. Two fingers or the wheel come closer.
-import { Camera } from './camera.js';
 import { load } from './parts.js';
 
-const { dot } = await load('NeuralHome', 'math');
+const [{ dot }, { Eye }] = await Promise.all([load('NeuralHome', 'math'), load('NeuralHome', 'eye')]);
 
 const STILL = 8, // pixels: less is a tap
   QUICK = 170, // milliseconds until a move takes hold of the figure
@@ -25,7 +24,7 @@ export class Touch {
     c.addEventListener('pointerup', (e) => this.end(e));
     c.addEventListener('pointercancel', (e) => this.end(e));
     c.addEventListener('contextmenu', (e) => e.preventDefault());
-    c.addEventListener('wheel', (e) => (e.preventDefault(), scene.camera.closer(Math.exp(-e.deltaY * (e.deltaMode ? 0.03 : 0.0012)))), {
+    c.addEventListener('wheel', (e) => (e.preventDefault(), scene.camera?.closer(Math.exp(-e.deltaY * (e.deltaMode ? 0.03 : 0.0012)))), {
       passive: false,
     });
     c.addEventListener('keydown', (e) => this.key(e));
@@ -39,7 +38,7 @@ export class Touch {
   // the place under a finger, as far into the picture as the grip was
   under(e) {
     const v = this.scene.seen,
-      way = Camera.ray(v, ...this.where(e)),
+      way = Eye.ray(v, ...this.where(e)),
       far = this.grip.deep / Math.max(0.2, dot(way, v.ahead));
     return v.eye.map((p, i) => p + way[i] * far);
   }
@@ -60,7 +59,7 @@ export class Touch {
       return;
     }
     if (down.size > 1) return;
-    this.thing = scene.home.pick(v.eye, Camera.ray(v, ...this.where(e)));
+    this.thing = scene.home.pick(v.eye, Eye.ray(v, ...this.where(e)));
     const skin = scene.camera.outside || !scene.person ? null : this.meets(e);
     this.grip = skin && { ...skin, from: skin.at, taken: false };
     if (this.grip) this.timer = setTimeout(() => this.take(), QUICK);
@@ -72,7 +71,7 @@ export class Touch {
     const { scene } = this,
       { eye, ahead } = scene.seen,
       at = (dx, dy) => {
-        const way = Camera.ray(scene.seen, ...this.where({ clientX: e.clientX + dx, clientY: e.clientY + dy })),
+        const way = Eye.ray(scene.seen, ...this.where({ clientX: e.clientX + dx, clientY: e.clientY + dy })),
           skin = scene.person.pick(eye, way),
           thing = skin && scene.home.pick(eye, way);
         return skin && (!thing || skin.far < thing.far + 0.03) ? { ...skin, deep: skin.far * dot(way, ahead) } : null;
@@ -174,7 +173,7 @@ export class Touch {
         '=': () => camera.closer(1.15),
         '-': () => camera.closer(1 / 1.15),
       }[e.key];
-    if (!does) return;
+    if (!does || !camera) return;
     does();
     e.preventDefault();
   }

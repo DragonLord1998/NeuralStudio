@@ -66,11 +66,13 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense
 node tests/soft.mjs                     # flesh that is calm while standing and swings when shaken, and a breath that shows
 node tests/engine.mjs                   # the engine in WebAssembly against the native one
-node tests/view.mjs                     # where the eye goes for each of the uses, how the blanket opens and covers, a cushion under the head, closed eyes
+node tests/lids.mjs                     # eyes that close
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser
 node tests/parts.js                     # nothing of the other parts is in the site, and what the page says when one of them is gone
 ```
+
+As every part is loaded live, the first question when something looks wrong is which commit of it is there. `python -m neuralstudio.parts` prints that for the folders beside this one, together with the commits the studio was tested with last ([docs/tested-with.txt](docs/tested-with.txt)).
 
 ## Still open
 

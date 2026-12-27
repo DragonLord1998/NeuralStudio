@@ -33,7 +33,8 @@ const plan = await fetch(at('NeuralHome', 'home/flat.json'));
 - `browser.json` is asked for anew with every visit, and its `interface` is compared with the number the studio knows. If they differ, or a part is gone, the page says which one. Without NeuralShaders or NeuralCharacterEngine the flat can still be looked at, without NeuralBody there are no soft parts, without NeuralMotion no movements.
 - A worker must not wait for a part at its top level: what is said to it meanwhile is lost. It loads parts inside a function (`web/soft_worker.js`).
 - `sw.js` keeps what was loaded for a visit without a connection. With one it asks for each file again, by its tag, so nobody gets an old part.
-- What the build still makes, until the parts have it: Python with a kept memory, which also holds `nce`, `neuralhome` and `neuralbody.breathing` (`engine/`), what is worked out about the characters (`people/`), and the movements made to measure (`moves/`).
+- The Python of the engine, of NeuralHome and of NeuralBody is fetched as text when the page starts and put beside the studio's own; to compile it takes about 0.2 s. `people/<name>.body` fits only the engine it was made with, so it carries a number for the engine's files and is left out when that differs (`people.made_by`); the start takes some seconds longer then.
+- What the build still makes, until the parts have it: Python with a kept memory (`engine/`), what is worked out about the characters (`people/`), and the movements made to measure (`moves/`).
 
 ## The world
 
@@ -80,7 +81,6 @@ A swipe over the figure is a `push`; how strong follows from the speed of the fi
 - It looks for the fourteen closest boxes only when a push begins, so whoever flew further landed inside a worktop or an armchair. `World.slide` gives it the closest ones again, eight times a second.
 - Whoever still hangs over a pot, an arm of a chair or a table after 0.6 s of falling is drawn off it, feet first or to where the floor is free, for two seconds at most (`World.slide`). Between a chair and its table, or a sofa and its table, somebody can still get stuck for a while; they get up from there all the same.
 - Pushed against furniture somebody could step and be pushed back by it for half a minute. After 2.5 s of that the first quiet moment with both feet on the floor counts as balance (`World.stumble`), and `World.tidy` leads out of whatever they stand in.
-- The eye stays between 1.0 and 1.6 m above the floor while somebody falls, lies and gets up, and looks for places from which head and chest are free, for where the body will be in a moment and all the way there (`camera.js`, `low`). `tests/view.mjs` plays twenty recorded falls to it.
 
 ### A quick start
 
@@ -99,7 +99,6 @@ A seat has a height and a tap a place, so `tools/movements.py` makes a movement 
 Plain ES modules, no bundler. The studio owns the one `GPUDevice`, canvas and camera, and opens the render pass:
 
 ```js
-home.outside = seenFromAbove ? middle : null;
 home.person({ hips: [x, y, z], head: [...], ... }); // cushions give way, a blanket lies on somebody
 home.prepare(encoder, { dt, view, casters: [(pass, { matrix }) => character.cast(pass, Float32Array.from(matrix))], light });
 character.prepare(encoder, { time, dt, view, eye, width, height, light });
@@ -111,12 +110,11 @@ home.drawClear(pass); // glass and water
 
 - The two do not agree about `casters`. NeuralHome calls `(pass, { matrix, format, size })` with an ordinary array, NeuralShaders calls `(pass, matrix)` and wants a `Float32Array`. The studio translates.
 - `light = { to, colour, around }` comes from `home.lightAt(place)`; `to` is a direction towards the light, not a place.
-- `home.phase(thing, what, 'in' | 'loop' | 'out' | 'once')` moves what belongs to a use. The page calls it when the world says so.
-- A blanket of NeuralHome folds back over the foot of the bed, where the legs of whoever gets in come to lie, and it lies on everybody who is above the mattress, also while they climb in. `web/bed.js` turns it back to the far side instead, covers somebody up to the chest once they lie, and leaves their arms on top. On a narrow bed one lies on the blanket.
+- `home.phase(thing, what, 'in' | 'loop' | 'out' | 'once')` moves what belongs to a use: the blanket opens and covers, a cushion comes under the head. The page calls it when the world says so.
+- `Eye` of NeuralHome is the camera: `eye.watch(thing, what, phase)` with the same words, `eye.step(dt, low)` in every picture; `low` while the engine says that somebody falls, lies on the floor or gets up.
+- What hair can lie on comes from `home.surfaces` and goes to `character.values({ boxes, floor })`, again whenever the home says `surfaces`.
+- The cushions of the large bed belong to its mesh and cannot be moved, so whoever sleeps there lies 12 cm further down (`Errand.fitting`).
 - The characters have no eyelids that could be moved, neither bones nor other shapes. `web/lids.js` finds the opening of each eye from the shape of the face, adds three bones for each eye and hangs the lids and lashes on them, before `createCharacter` sees the mesh. They turn round the eyeball until the rims meet, when somebody blinks and for as long as they sleep: the world says `asleep` after four seconds in bed without a touch, and breathes nine times a minute then. (`character.offset` would do it too, but it works out all normals anew, 20 ms each time, and they are rougher than those of the file.)
-- Hair lies on furniture: `Scene.furnish` gives `character.values({ boxes, floor })` the boxes of the plan (`surfaces` raises them to the cloth that is drawn; a pillow is up to 6 cm higher than its box) and the cushion under a head, once for each home and character, and again when the cushion has moved.
-- Loose cushions stand on the sofa where the head of somebody who lies there would be; `web/cushion.js` lays one flat under it for that time. The cushions of the large bed belong to its mesh and cannot be moved, so whoever sleeps there lies 12 cm further down (`Errand.fitting`).
-- `camera.js` looks for a place in the same room from which nothing stands before head, middle and feet. It knows the boxes of the plan, doors that stand open, leaves and curtains, not what somebody holds. Whoever turns the view by hand keeps it until something new begins or nobody is seen in it any more. On the way and while a finger turns it, the eye stays in the room of whoever it follows; through a door it comes a moment later.
 - Being held counts more than an errand on its way: wherever one takes hold of somebody who walks, they come along by the nearer hand (`World.do_take`), and a press close beside them is enough (`Touch.meets`).
 - `home.carry(name, matrix)` shows what is held. `neuralstudio/held.py` works out the matrix from the hands.
 - `readCharacter` counts the bones as the skin of the file lists them, the engine by their place in the file. `person.js` finds them by name.
@@ -146,11 +144,7 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 | Boxes with eight numbers: the engine takes seven | `World.surround` | NeuralCharacterEngine |
 | Rules and ready movements with the same name `library` | `tools/movements.py`, `tools/index.py` | NeuralMotion |
 | Ready movements that begin beside the seat, or lie with the head to the wrong side | `Errand.fitting` | NeuralMotion |
-| A blanket that opens to the side and leaves arms on top | `web/bed.js` | NeuralHome |
-| A cushion that is laid flat under a head; those of the large bed cannot be moved | `web/cushion.js`, `Errand.fitting` | NeuralHome |
-| How high the cloth on a seat or bed really is, above its box | `surfaces` in `web/cushion.js` | NeuralHome |
 | The arc of a door, and where to stand out of it | `measure.swings`, `measure.out_of_the_arc` | NeuralHome |
-| Leaves and curtains that hide a view | `THICK` in `web/camera.js` | NeuralHome |
 | Eyelids | `web/lids.js` | NeuralShaders |
 | `casters` that take an ordinary array, and bones by their name | `web/scene.js`, `web/person.js` | NeuralShaders |
 | What is worked out about a character beforehand: how round and thick the skin is, the file for the soft parts | `tools/shape.mjs`, `tools/soft.py` | NeuralShaders, NeuralBody |

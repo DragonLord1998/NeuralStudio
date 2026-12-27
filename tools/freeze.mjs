@@ -2,7 +2,7 @@
 // a quarter of a minute on a slow device. Here all of that is done once, while the site is built:
 //
 //   start.bin   the memory of a Python that has just started, with the parts of its library that the world needs
-//   python.zip  numpy and the world as compiled files, without what nobody uses
+//   python.zip  numpy and the studio's own part of the world as compiled files, without what nobody uses
 //
 //   node tools/freeze.mjs <folder of the site>
 //
@@ -65,6 +65,13 @@ def live():
 live()
 `;
 const live = (p) => {
+  // the other parts, as the page fetches them
+  for (const part of ['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody'])
+    for (const [name, { at, files }] of Object.entries(JSON.parse(readFileSync(path.join(beside, part, 'browser.json'))).python)) {
+      p.FS.mkdirTree(`/parts/${name}`);
+      for (const f of files) p.FS.writeFile(`/parts/${name}/${f}`, bytes(beside, part, at, f));
+    }
+  p.runPython("import sys; sys.path.append('/parts')");
   p.globals.set(
     'BRIDGE',
     bridge(mujoco, () => p._module.HEAPU8.buffer),

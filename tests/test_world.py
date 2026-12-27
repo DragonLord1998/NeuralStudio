@@ -6,6 +6,7 @@ Uses the ready movements of NeuralMotion; the site has the same ones made to mea
 
 import json
 import math
+import pickle
 import random
 import sys
 import tempfile
@@ -540,6 +541,10 @@ class Prepared(unittest.TestCase):
                 e.step(1 / 30)
             out.append(np.array(e.places))
         np.testing.assert_allclose(*out, atol=1e-9)
+
+    def test_what_another_engine_made_is_left_out(self):
+        old = pickle.dumps([people.made_by() + 1, "nothing of this", "fits any more"])
+        self.assertEqual(len(people.engine(people.load(EXAMPLES / "sam.glb"), old).places), len(people.load(EXAMPLES / "sam.glb").names))
 
     def test_every_use_has_a_movement(self):
         plans = [json.loads((HOMES / f"{h}.json").read_text(encoding="utf-8")) for h in ("flat", "cabin")]

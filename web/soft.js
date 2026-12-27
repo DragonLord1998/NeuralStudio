@@ -1,5 +1,7 @@
 // The page's side of what lies under the skin: soft_worker.js works out the skin for every moment of the world, and between two moments it is blended
 // here like the bones in world.js. The picture is always a little more than a moment behind the world, so the skin is there in time.
+import { handTo } from './parts.js';
+
 const SOFTLY = 1.2; // seconds in which it comes, as somebody is in the picture already
 const MOMENTS = 4; // that may wait for the worker; when it is too slow, the oldest one is left out
 
@@ -9,6 +11,7 @@ export class Soft {
     Object.assign(this, { on, ready: false, busy: false, waiting: [], skins: [], spare: [], much: 0, normals });
     this.now = { by: new Float32Array(points.length), normals: new Float32Array(points.length) };
     this.worker = new Worker(new URL('./soft_worker.js', import.meta.url), { type: 'module' });
+    handTo(this.worker, ['NeuralBody', 'NeuralShaders']);
     this.worker.onmessage = ({ data }) => this.hear(data);
     this.worker.onerror = (e) => (e.preventDefault?.(), this.hear({ t: 'none', text: e.message }));
     this.worker.postMessage({ t: 'start', name, mesh: { points, normals, faces }, soft });

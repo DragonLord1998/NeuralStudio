@@ -1,5 +1,7 @@
 // The page's side of the world: starts the worker, passes messages, and shows the bones between two moments, so that thirty moments a
 // second look smooth at sixty pictures.
+import { handTo } from './parts.js';
+
 const LATE = 1.3 / 30; // seconds that the picture is behind the world: a little more than one moment
 const NUMBERS = 12; // for each bone
 
@@ -8,6 +10,7 @@ export class World {
   constructor(on) {
     Object.assign(this, { on, awake: false, poses: [], shown: null, waiting: [], turn: 0, holds: null });
     this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    handTo(this.worker, ['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody']);
     this.worker.onmessage = ({ data }) => this.hear(data);
     this.worker.onerror = (e) => {
       e.preventDefault?.();

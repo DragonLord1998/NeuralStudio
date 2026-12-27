@@ -1,6 +1,5 @@
 // NeuralStudio: somebody lives here. This file knows what is set and what is happening; the picture is in scene.js, the world in world.js,
 // fingers in touch.js, the sheets in sheets.js.
-import { using } from './camera.js';
 import { el, sorry } from './controls.js';
 import { file, need } from './files.js';
 import { at } from './parts.js';
@@ -90,9 +89,6 @@ class Studio {
     });
     this.scene = await Scene.create($('view'));
     this.scene.device.lost.then((l) => l.reason !== 'destroyed' && sorry('The graphics card has stopped', 'Load the page again to go on.', true));
-    this.scene.camera.left = () => this.refresh();
-    this.makeRoom();
-    this.scene.camera.up = this.scene.camera.upTo;
     this.touch = new Touch(this.scene, {
       say: (m) => this.send(m),
       thing: (hit, x, y) => this.choices(hit, x, y),
@@ -135,6 +131,12 @@ class Studio {
     if (this.home?.plan.name !== home || !this.home) {
       this.home = null;
       const made = await scene.enter(home, (n, all) => this.status(`Opening the ${home}, ${Math.round((100 * n) / all)} %`, 'busy'));
+      if (!scene.camera.left) {
+        // the first home, and with it the eye
+        scene.camera.left = () => this.refresh();
+        this.makeRoom();
+        scene.camera.up = scene.camera.upTo;
+      }
       if (turn !== this.turn) return;
       made.plan.name = home;
       this.home = made;
@@ -278,7 +280,7 @@ class Studio {
         holds = world.awake ? world.holds : null;
       if (this.held && this.held !== holds) home.carry(this.held, null);
       if (holds) home.carry(holds, Array.from(now.subarray(n, n + 12)));
-      this.held = scene.held = holds;
+      this.held = holds;
     }
     scene.draw(dt);
     this.glance(dt);
@@ -303,7 +305,7 @@ class Studio {
     if (n.t === 'doing') {
       const was = this.doing?.name;
       this.doing = n.phase ? n : null;
-      this.watch(n);
+      this.scene.camera?.watch(n.thing, n.what, n.phase);
       if (was !== n.name) this.mark();
       this.report();
     } else if (n.t === 'act') home?.phase(n.thing, n.what, n.phase);
@@ -319,15 +321,6 @@ class Studio {
       this.scene.low = FLOOR.includes(n.state);
       this.report();
     }
-  }
-
-  // the camera looks for a place from which one sees what is done here, and goes there while somebody still sits down
-  watch({ phase, thing, what }) {
-    const { scene } = this,
-      use = thing && this.home?.things[thing]?.uses.find((u) => u.do === what);
-    scene.stays = ['in', 'loop', 'once'].includes(phase) ? `${thing} ${what}` : null;
-    scene.spot = use && (phase === 'in' || phase === 'once') ? using(use) : null;
-    scene.lies = use?.lie && (phase === 'in' || phase === 'loop') ? use : null;
   }
 
   nameOf(thing) {

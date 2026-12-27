@@ -120,21 +120,9 @@ def lighter(box, spare):
 
 
 def python_files():
-    """the world: the engine, the way finder, and the studio's own, with what stands in for MuJoCo and SciPy in the browser"""
-    files = {}
-    for folder, names in (
-        (BESIDE / "NeuralCharacterEngine/nce", "nce"),
-        (BESIDE / "NeuralHome/python/neuralhome", "neuralhome"),
-        (ROOT / "neuralstudio", "neuralstudio"),
-    ):
-        for p in folder.glob("*.py"):
-            if p.name not in ("demo.py", "parts.py", "__main__.py"):
-                files[f"{names}/{p.name}"] = p.read_bytes()
-    for name in ("__init__", "shape", "breathing"):  # of NeuralBody only how somebody breathes; the rest is worked out here or in the page
-        files[f"neuralbody/{name}.py"] = (BESIDE / f"NeuralBody/neuralbody/{name}.py").read_bytes()
-    for p in (ROOT / "web/python").rglob("*.py"):
-        files[str(p.relative_to(ROOT / "web/python").as_posix())] = p.read_bytes()
-    return files
+    """the studio's own part of the world, with what stands in for MuJoCo and SciPy in the browser. The page fetches the other parts itself"""
+    files = {f"neuralstudio/{p.name}": p.read_bytes() for p in (ROOT / "neuralstudio").glob("*.py") if p.name not in ("parts.py", "__main__.py")}
+    return files | {p.relative_to(ROOT / "web/python").as_posix(): p.read_bytes() for p in (ROOT / "web/python").rglob("*.py")}
 
 
 def engine(to, folder):

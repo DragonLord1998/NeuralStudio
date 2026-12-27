@@ -22,9 +22,41 @@ async function ask(part) {
   throw Object.assign(Error(why), { advice: 'One of them has just been changed. Load the page again in ten minutes.' });
 }
 
+// The page asks for the lists and hands them to its workers, so all of them work with the same ones and nothing is asked for twice.
+// In the page:
+export function handTo(worker, parts) {
+  for (const part of parts)
+    about(part).then(
+      (list) => worker.postMessage({ t: 'part', part, list }),
+      ({ message, advice }) => worker.postMessage({ t: 'part', part, wrong: { message, advice } }),
+    );
+}
+// and in the worker: first that they will come, then each as it comes. After a list that could not be had it asks by itself, if it tries again
+const coming = {};
+export function expect(parts) {
+  for (const part of parts) {
+    lists[part] = new Promise((yes, no) => (coming[part] = { yes, no }));
+    lists[part].catch(() => delete lists[part]);
+  }
+}
+export const handed = ({ part, list, wrong }) => (list ? coming[part].yes(list) : coming[part].no(Object.assign(Error(wrong.message), wrong)));
+
 // a module of a part, by its name in browser.json
 export async function load(part, name) {
   const { modules } = await about(part);
   if (!modules?.[name]) throw Error(`${part} has no module ${name}`);
   return import(at(part, modules[name]));
+}
+
+// the Python of a part, as it is now: [[path, bytes], ...]
+export async function python(part) {
+  const { python: packages } = await about(part),
+    all = Object.entries(packages).flatMap(([name, { at: folder, files }]) => files.map((f) => [`${name}/${f}`, `${folder}/${f}`]));
+  return Promise.all(
+    all.map(async ([path, file]) => {
+      const r = await fetch(at(part, file)).catch(() => null);
+      if (!r?.ok) throw Error(`${part}/${file} could not be loaded`);
+      return [path, new Uint8Array(await r.arrayBuffer())];
+    }),
+  );
 }

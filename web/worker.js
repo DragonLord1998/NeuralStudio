@@ -1,7 +1,8 @@
 // The world beside the page: Python (Pyodide) with the engine, and MuJoCo. It runs in a worker of its own, so the picture never waits for it.
-// In come { t: 'start', name, file, home }, { t: 'say', m }, { t: 'still' } (that world is over) and { t: 'rest', on }. Out go the news of neuralstudio/world.py, and how far the start has come.
+// In come { t: 'part', part, list }, what another part offers, { t: 'start', name, file, home }, { t: 'say', m }, { t: 'still' } (that world is
+// over) and { t: 'rest', on }. Out go the news of neuralstudio/world.py, and how far the start has come.
 import { file, need, unpacked } from './files.js';
-import { at } from './parts.js';
+import { at, expect, handed, python as codeOf } from './parts.js';
 import { bridge } from './physics.js';
 
 const RATE = 1000 / 30, // milliseconds between two moments
@@ -14,9 +15,17 @@ let python = null, // functions of neuralstudio/inside.py
   turn = 0; // counts the worlds: what was meant for an old one is dropped
 const tell = (t, more) => postMessage({ t, ...more });
 
+// the Python of the other parts, as it is now. Without NeuralBody somebody breathes as the engine has it
+expect(['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody']);
+async function theirs() {
+  const [engine, home, body] = await Promise.all([codeOf('NeuralCharacterEngine'), codeOf('NeuralHome'), codeOf('NeuralBody').catch(() => [])]);
+  return [...engine, ...home, ...body];
+}
+
 // These files come while the page still puts the flat together; what costs time to compute waits until somebody asks for the world.
 const early = {
   code: need('engine/python.zip', 'low'),
+  parts: theirs(),
   memory: unpacked('engine/pyodide/start.bin.gz', 'low'),
   library: import('../engine/pyodide/pyodide.mjs'),
   physics: import('../engine/mujoco/mujoco.js'),
@@ -41,6 +50,7 @@ async function begin() {
   lap('mujoco');
   tell('start', { step: 'engine' });
   p.unpackArchive(await again('code', () => need('engine/python.zip')), 'zip', { extractDir: p.runPython('import site; site.getsitepackages()[0]') });
+  place(p, await again('parts', theirs));
   p.globals.set(
     'BRIDGE',
     bridge(mujoco, () => p._module.HEAPU8.buffer),
@@ -56,6 +66,15 @@ inside`);
   tell('timing', { took, files: performance.getEntriesByType('resource').map((e) => e.name) });
 }
 let ready = null;
+
+// files that Python can import
+function place(p, files) {
+  for (const [path, data] of files) {
+    p.FS.mkdirTree(`/parts/${path.replace(/\/[^/]*$/, '')}`);
+    p.FS.writeFile(`/parts/${path}`, data);
+  }
+  p.runPython("import sys; sys.path.append('/parts')");
+}
 
 const index = {};
 const plans = {};
@@ -132,7 +151,8 @@ function tick() {
 
 onmessage = async ({ data: m }) => {
   try {
-    if (m.t === 'start') await start(m);
+    if (m.t === 'part') handed(m);
+    else if (m.t === 'start') await start(m);
     else if (m.t === 'still') (turn++, (running = false));
     else if (m.t === 'say') python?.say(JSON.stringify(m.m));
     else if (m.t === 'rest') {

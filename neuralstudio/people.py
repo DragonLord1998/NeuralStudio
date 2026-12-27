@@ -2,6 +2,7 @@
 
 import pickle
 import tempfile
+import zlib
 from pathlib import Path
 
 import mujoco
@@ -31,20 +32,27 @@ def standing(c, start):
     return np.asarray(e.matrices)
 
 
+def made_by():
+    """a number for the files of the engine that a body is made with: what was kept fits only the engine that made it"""
+    folder = Path(nce.__file__).parent
+    return zlib.crc32(b"".join((folder / f"{n}.py").read_bytes() for n in ("body", "character", "gltf", "rig", "roles", "turns")))
+
+
 def prepared(c):
     """What the engine finds out about a body from its skin, for the file beside a character: that takes seconds in a browser.
     Until NeuralCharacterEngine can keep it by itself; so does `engine` below"""
     rig = nce.rig.Rig(c)
     b = nce.engine.Body(rig)
     left = {"c", "v", "f", "main", "rig", "model", "data"}  # large, and quickly made again; what MuJoCo has made cannot be kept
-    return pickle.dumps([{k: v for k, v in x.__dict__.items() if k not in left} for x in (rig, b)], 4)
+    return pickle.dumps([made_by()] + [{k: v for k, v in x.__dict__.items() if k not in left} for x in (rig, b)], 4)
 
 
 def engine(c, kept=None):
     """an engine for this character; kept: what `prepared` gave for it"""
-    if not kept:
+    known, *parts = pickle.loads(kept) if kept else [None]
+    if known != made_by():  # it takes some seconds longer then
         return nce.Engine(c, effort_every=EFFORT)
-    of_rig, of_body = pickle.loads(kept)
+    of_rig, of_body = parts
 
     def rig(c):
         r = Rig.__new__(Rig)
