@@ -18,7 +18,7 @@ It opens with three ways to go, and the button at the top left leads back:
 - **Cloth designer:** the one of [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth/tree/main/designer): clothes for Alex, with fabric, colour, pattern and fit of every piece, poses, wind and water.
 - **Flat:** they live at home and use everything.
 
-The first two are pages of their own, with layouts for iPhone and iPad. `#flat` leads straight to the flat. Two bright rooms of this page are still there for Alex, Sam or a file of your own: `#creator` for skin, softness, muscles, breath and sweat, `#clothing` for the ready outfits. In the flat:
+Start, flat, creator and designer each have layouts for iPhone and iPad, upright and on the side: on an iPhone the panels come from below and a finger pushes them down again, on an iPad they stand beside the figure, which stays in view from head to foot either way. The first two are pages of their own. `#flat` leads straight to the flat. Two bright rooms of this page are still there for Alex, Sam or a file of your own: `#creator` for skin, softness, muscles, breath and sweat, `#clothing` for the ready outfits. In the flat:
 
 - Tap a thing and choose what to do with it. Alex walks there, opens the doors on the way, and does it.
 - Tap the floor, and Alex goes there.
@@ -64,6 +64,7 @@ Each is offered as long as it answers. The addresses stay on this computer; the 
 - [x] The shower, the taps and the bath wet skin, hair and suit, a towel dries them, and the bath rises when somebody gets in
 - [x] Muscles tighten under the skin where a movement needs them, as long as the device has time for it; a slider shows more or less of them
 - [x] Clothes over the suit, sewn for Alex and Sam: what NeuralCloth lists for each of them can be put on and taken off: a dress, a shirt dress, a wrap dress, a jumpsuit, T-shirt and trousers, shirt and skirt, and for Sam also hoodie and shorts. They fall and fold on the graphics card, and get wet. While they are on, the suit gives way to skin, all but bust, hips and seat, which always stay covered. A slider makes them tighter or looser, as far as each outfit is good for; necklines, straps and belts stay as they were sewn
+- [x] Layouts for iPhone and iPad at the start and in the flat: a picture of each part at the start, the clothes as pictures to tap, panels that a finger pushes away, and a figure that stays in view beside or above them
 
 ## Planned
 
@@ -75,7 +76,6 @@ In progress:
 
 Next:
 
-- [ ] Layouts of their own for iPhone and iPad at the start and in the flat
 - [ ] More clothes: jackets, tops, trousers and skirts
 - [ ] Clothes from the cloth designer and figures from the character creator in the flat
 - [ ] Tests on a real iPad and in Firefox
@@ -111,7 +111,7 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense; and a build whose servers refuse
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser
-node tests/touch.js                     # one finger and two, on a tablet and a phone
+node tests/touch.js                     # one finger and two, on a tablet and a phone, and what stays in view beside an open panel
 node tests/clothes.js                   # every outfit, on somebody who walks, sits, jumps, falls, sleeps and gets wet
 node tests/parts.js                     # nothing of the other parts is in the site, and what the page does when one of them or WebGPU is missing, or the server is busy
 ```

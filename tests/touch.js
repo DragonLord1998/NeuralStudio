@@ -12,7 +12,8 @@ const site = path.resolve(process.argv[2] || path.join(__dirname, '..', 'site'))
     [1180, 820],
     [820, 1180],
     [390, 844],
-  ];
+  ],
+  LOW = [844, 340]; // a phone on its side, with the bar of its browser: only the panels
 
 let good = 0,
   bad = 0;
@@ -70,6 +71,29 @@ async function visit(browser, address, [width, height]) {
       }),
     whole = () => page.evaluate(() => [scrollX, scrollY, visualViewport.scale, document.documentElement.scrollWidth - innerWidth]);
 
+  // ---- the start ----
+  await page.goto(address);
+  const ways = await page
+    .waitForFunction(() => {
+      const all = [...document.querySelectorAll('#places a')];
+      if (!all.every((a) => a.querySelector('img')?.naturalWidth)) return null;
+      const boxes = all.map((a) => a.getBoundingClientRect()),
+        words = all.flatMap((a) => [...a.children].slice(1)).map((e) => e.getBoundingClientRect());
+      return {
+        fits: boxes.every((b) => b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight) && words.every((b) => b.bottom <= innerHeight),
+        rows: new Set(boxes.map((b) => Math.round(b.top))).size,
+        used: (boxes[2].bottom - boxes[0].top) / innerHeight,
+      };
+    }, null, { timeout: 20000 })
+    .then((w) => w.jsonValue())
+    .catch(() => null);
+  say(
+    'the start shows a picture of each part and fills the page',
+    ways?.fits && ways.rows === (height > width ? 3 : 1) && ways.used > 0.55,
+    ways ? `${ways.rows} rows, ${Math.round(100 * ways.used)} % of the height` : 'not all pictures came',
+  );
+  await look('places');
+
   await page.goto(`${address}#flat`);
   if (!(await until(() => document.documentElement.dataset.ready === 'world', null, 120000))) return say('it opens', false, await line());
   await page.evaluate(() => {
@@ -112,6 +136,7 @@ async function visit(browser, address, [width, height]) {
   await stands();
   await rest();
   await look('start');
+  if (height < 420) return (await panels(), await context.close());
   const sight = await page.evaluate(() => {
     const at = ['head', 'foot_l', 'foot_r'].map((r) => spot(studio.person.joint(r))),
       b = document.getElementById('bar').getBoundingClientRect(),
@@ -221,90 +246,140 @@ async function visit(browser, address, [width, height]) {
   say('a swipe pushes', pushed, await page.evaluate(() => studio.state));
   say('and it finds its feet again', await until(() => studio.state === 'standing', null, 40000));
 
-  // ---- the five places ----
-  const low = [];
-  for (const name of ['character', 'body', 'clothes', 'movement', 'home']) {
-    if (name === 'clothes' && (await until(() => studio.person?.clothes)))
-      await page.evaluate(() => {
-        // as if NeuralCloth had many
-        const { wardrobe } = studio.person.clothes,
-          made = (i) => ({ id: `o${i}`, name: `Outfit ${i}`, group: i < 9 ? 'Dresses' : 'Tops and trousers', colour: `hsl(${24 * i} 40% 45%)` });
-        window.own = [wardrobe.outfits, studio.set.wear];
-        [wardrobe.outfits, studio.set.wear] = [Array.from({ length: 15 }, (_, i) => made(i)), 'o13'];
-      });
-    await press(`[data-sheet=${name}]`);
-    const open = await until((n) => studio.shown === n && !document.getElementById('sheet').hidden, name, 4000);
-    await wait(500);
-    const seen = await page.evaluate(() => {
-      const b = document.getElementById('sheet').getBoundingClientRect(),
-        high = (e) => e.getBoundingClientRect().height;
-      return {
-        out: b.left < 0 || b.top < -0.5 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5,
-        low: [...document.querySelectorAll('#sheet :is(button, input[type=range], .toggle, .choice label, .picks label, .swatches label)')]
-          .filter((e) => high(e) && high(e) < 43.5)
-          .map(
-            (e) =>
-              `${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute('aria-label') || e.type).trim().slice(0, 20)}" ${Math.round(high(e))}`,
-          ),
-      };
-    });
-    if (!open || seen.out) say(`${name} opens and fits`, false);
-    low.push(...seen.low.map((t) => `${name}: ${t}`));
-    await look(name);
-    if (name === 'clothes') {
-      const place = page.locator('#sheet-inside'),
-        list = () =>
-          place.evaluate((e) => {
-            const all = [...e.querySelectorAll('.picks label')],
-              { top, bottom } = e.getBoundingClientRect(),
-              seen = (label) => label.getBoundingClientRect().top > top - 1 && label.getBoundingClientRect().bottom < bottom + 1,
-              picked = all.findIndex((label) => label.control.checked);
-            return {
-              names: all.length,
-              heads: [...e.querySelectorAll('.picks h3')].map((h) => h.textContent).join(),
-              picked: all[picked]?.textContent,
-              shown: seen(all[picked]),
-              first: seen(all[0]),
-              longer: e.scrollHeight - e.clientHeight,
-            };
-          }),
-        far = await list(),
-        b = await place.boundingBox(),
-        x = b.x + b.width / 2;
-      say('fifteen outfits stand in their groups', far.names === 16 && far.heads === 'Dresses,Tops and trousers', `${far.names - 1} in ${far.heads}`);
-      say('the one that is worn is marked, and in sight', far.picked === 'Outfit 13' && far.shown, far.picked);
-      for (let k = 0; k < 8 && !(await list()).first; k++) {
-        await slide(
-          [
-            [
-              [x, b.y + 30],
-              [x, b.y + b.height - 20],
-            ],
-          ],
-          { steps: 6 },
-        );
-        await wait(400);
-      }
-      say(
-        'a finger brings the first one into sight',
-        (await list()).first,
-        far.longer > 0 ? `${Math.round(far.longer)} points longer than the panel` : 'all fit',
-      );
-      await page.evaluate(() => ([studio.person.clothes.wardrobe.outfits, studio.set.wear] = window.own));
-    }
-    await press('#sheet-shut');
-    if (!(await until(() => document.getElementById('sheet').hidden, null, 4000))) say(`${name} can be closed`, false);
-  }
-  say('all in the panels is as high as a fingertip, 44 points', !low.length, `${low.length}: ${[...new Set(low)].slice(0, 12).join(' | ')}`);
-  say('two quick taps have not made the page larger', (await whole())[2] === 1);
-  say('no errors', !wrong.length, wrong.slice(0, 3).join(' | ').slice(0, 400));
+  await panels();
   await context.close();
+
+  // ---- the five places ----
+  async function panels() {
+    const low = [],
+      under = [];
+    for (const name of ['character', 'body', 'clothes', 'movement', 'home']) {
+      if (name === 'clothes' && (await until(() => studio.person?.clothes)))
+        await page.evaluate(() => {
+          // as if NeuralCloth had many
+          const { wardrobe } = studio.person.clothes,
+            { picture } = wardrobe,
+            made = (i) => ({ id: `o${i}`, name: `Outfit ${i}`, group: i < 9 ? 'Dresses' : 'Tops and trousers', picture });
+          window.own = [wardrobe.outfits, studio.set.wear];
+          [wardrobe.outfits, studio.set.wear] = [Array.from({ length: 15 }, (_, i) => made(i)), 'o13'];
+        });
+      await press(`[data-sheet=${name}]`);
+      const open = await until((n) => studio.shown === n && !document.getElementById('sheet').hidden, name, 4000);
+      await wait(500);
+      const seen = await page.evaluate(() => {
+        const b = document.getElementById('sheet').getBoundingClientRect(),
+          high = (e) => e.getBoundingClientRect().height;
+        return {
+          // the line, also with something long in it, beside the panel and what else lies on the picture
+          under: ['hint', 'busy'].flatMap((kind) => {
+            studio.status('On the way to the armchair in the living room', kind);
+            const l = document.getElementById('line').getBoundingClientRect(),
+              over = ['sheet', 'bar', 'back'].filter((id) => {
+                const o = document.getElementById(id).getBoundingClientRect();
+                return l.width && l.left < o.right && l.right > o.left && l.top < o.bottom && l.bottom > o.top;
+              });
+            return l.left < 0 || l.right > innerWidth ? [...over, 'edge'] : over;
+          }),
+          out: b.left < 0 || b.top < -0.5 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5,
+          low: [...document.querySelectorAll('#sheet :is(button, input[type=range], .toggle, .choice label, .picks label, .swatches label)')]
+            .filter((e) => high(e) && high(e) < 43.5)
+            .map(
+              (e) =>
+                `${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute('aria-label') || e.type).trim().slice(0, 20)}" ${Math.round(high(e))}`,
+            ),
+        };
+      });
+      if (!open || seen.out) say(`${name} opens and fits`, false);
+      low.push(...seen.low.map((t) => `${name}: ${t}`));
+      under.push(...seen.under.map((t) => `${name}: ${t}`));
+      await page.evaluate(() => studio.status(''));
+      await look(name);
+      if (name === 'clothes') {
+        const place = page.locator('#sheet-inside'),
+          list = () =>
+            place.evaluate((e) => {
+              const all = [...e.querySelectorAll('.picks label')],
+                { top, bottom } = e.getBoundingClientRect(),
+                seen = (label) => {
+                  const l = label.getBoundingClientRect();
+                  return l.top > top - 1 && l.bottom < bottom + 1 && l.left > -1 && l.right < innerWidth + 1;
+                },
+                picked = all.findIndex((label) => label.control.checked);
+              return {
+                names: all.length,
+                heads: [...e.querySelectorAll('.picks h3')].map((h) => h.textContent).join(),
+                picked: all[picked]?.textContent,
+                shown: seen(all[picked]),
+                first: seen(all[0]),
+                rail: e.querySelector('.tiles').scrollWidth > e.querySelector('.tiles').clientWidth + 1,
+                longer: Math.max(...[e, e.querySelector('.tiles')].flatMap((x) => [x.scrollHeight - x.clientHeight, x.scrollWidth - x.clientWidth])),
+              };
+            }),
+          far = await list(),
+          b = await place.boundingBox(),
+          x = b.x + b.width / 2;
+        say('fifteen outfits stand in their groups', far.names === 16 && far.heads === 'Dresses,Tops and trousers', `${far.names - 1} in ${far.heads}`);
+        say('the one that is worn is marked, and in sight', far.picked === 'Outfit 13' && far.shown, far.picked);
+        say('on a phone they stand in one row, else one below the other', far.rail === width <= 700);
+        for (let k = 0; k < 12 && !(await list()).first; k++) {
+          const middle = b.y + b.height / 3,
+            way = far.rail
+              ? [
+                  [b.x + 40, middle],
+                  [b.x + b.width - 30, middle],
+                ]
+              : [
+                  [x, b.y + 30],
+                  [x, b.y + b.height - 20],
+                ];
+          await slide([way], { steps: 6 });
+          await wait(400);
+        }
+        say(
+          'a finger brings the first one into sight',
+          (await list()).first,
+          far.longer > 0 ? `${Math.round(far.longer)} points longer than the panel` : 'all fit',
+        );
+        await page.evaluate(() => ([studio.person.clothes.wardrobe.outfits, studio.set.wear] = window.own));
+      }
+      await press('#sheet-shut');
+      if (!(await until(() => document.getElementById('sheet').hidden, null, 4000))) say(`${name} can be closed`, false);
+    }
+    say('all in the panels is as high as a fingertip, 44 points', !low.length, `${low.length}: ${[...new Set(low)].slice(0, 12).join(' | ')}`);
+    say('the line stands where the picture is free, whatever is open', !under.length, under.join(', '));
+
+    // ---- the figure beside or above a panel, and a finger that pushes it away ----
+    await stands();
+    await press('[data-sheet=clothes]');
+    await wait(1500);
+    await rest();
+    const [free, where] = await page.evaluate(() => {
+      const at = ['head', 'foot_l', 'foot_r'].map((r) => spot(studio.person.joint(r))),
+        b = document.getElementById('sheet').getBoundingClientRect(),
+        [right, low] = innerWidth > 700 ? [b.left, innerHeight] : [innerWidth, b.top];
+      return [at.every(([x, y]) => x > 0 && x < right && y > 0 && y < low), at.map((p) => p.map(Math.round).join(',')).join(' ')];
+    });
+    say('head and feet stay in what an open panel leaves free', free, where);
+    await look('beside');
+    const head = await page.locator('#sheet header').boundingBox(),
+      from = [head.x + head.width * 0.4, head.y + head.height / 2],
+      push = async (far) => {
+        await slide([[from, width > 700 ? [from[0] + far, from[1]] : [from[0], from[1] + far]]], { pause: 40 });
+        await wait(400);
+        return page.evaluate(() => [document.getElementById('sheet').hidden, document.getElementById('sheet').style.translate]);
+      },
+      short = await push(20),
+      long = await push(130);
+    say('a finger pushes a panel away, and a short push does nothing', !short[0] && !short[1] && long[0], JSON.stringify([short, long]));
+    say('two quick taps have not made the page larger', (await whole())[2] === 1);
+    say('no errors', !wrong.length, wrong.slice(0, 3).join(' | ').slice(0, 400));
+  }
 }
 
 (async () => {
   const { address, server } = await serve(site),
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, headless: true, args: ARGS });
-  for (const size of SIZES)
+  for (const size of process.env.SIZES ? JSON.parse(process.env.SIZES) : [...SIZES, LOW])
     await visit(browser, address, size).catch((e) => check(`${size.join(' x ')}: went through`, false, e.message.slice(0, 300)));
   await browser.close();
   server.close();

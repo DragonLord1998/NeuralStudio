@@ -121,8 +121,8 @@ export const SHEETS = {
         ? picks(
             'What is worn',
             [
-              { value: '', text: 'Suit only' },
-              ...person.clothes.outfits.map(({ id, name, group, colour }) => ({ value: id, text: name, group, colour })),
+              { value: '', text: 'Suit only', picture: person.clothes.wardrobe.picture },
+              ...person.clothes.outfits.map(({ id, name, group, colour, picture }) => ({ value: id, text: name, group, colour, picture })),
             ],
             person.clothes.has(set.wear) ? set.wear : '',
             (id) => studio.wear(id),

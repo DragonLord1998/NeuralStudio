@@ -29,20 +29,24 @@ export function choice(label, options, value, on) {
   );
 }
 
-// one of many, one below the other: options [{ value, text, group, colour }, ...]. Those of one group stand under its name, and a dot shows the colour;
-// both can be missing
+// one of many, one below the other: options [{ value, text, group, colour, picture }, ...]. Those of one group stand under its name, and a dot shows the colour;
+// both can be missing. If they have pictures, they stand side by side as tiles
 export function picks(label, options, value, on) {
   const name = id(),
-    groups = new Map();
-  for (const { value: v, text, group: title = '', colour } of options) {
+    groups = new Map(),
+    tiles = options.some((o) => o.picture);
+  for (const { value: v, text, group: title = '', colour, picture } of options) {
     const input = el('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => on(v) }),
-      dot = colour ? el('i') : null;
+      image = picture ? el('img', { src: picture, alt: '', width: 132, height: 188, decoding: 'async', draggable: false }) : null,
+      dot = colour && !tiles ? el('i') : null;
     dot?.style.setProperty('--dot', colour);
     if (!groups.has(title)) groups.set(title, []);
-    groups.get(title).push(el('label', {}, input, el('span', {}, dot, text)));
+    groups.get(title).push(el('label', {}, input, el('span', {}, image, dot, text)));
   }
-  const rows = [...groups].flatMap(([title, labels]) => (title ? group(title, ...labels) : labels));
-  return el('div', { className: 'picks', role: 'radiogroup', 'aria-label': label }, ...rows);
+  const rows = [...groups].flatMap(([title, labels]) =>
+    tiles ? el('section', { className: 'group' }, title ? el('h3', { textContent: title }) : null, el('div', { className: 'side' }, ...labels)) : title ? group(title, ...labels) : labels,
+  );
+  return el('div', { className: tiles ? 'picks tiles' : 'picks', role: 'radiogroup', 'aria-label': label }, ...rows);
 }
 
 // colours: [[value, name, css colour], ...]

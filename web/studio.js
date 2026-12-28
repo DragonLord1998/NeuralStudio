@@ -5,6 +5,7 @@ import { file, module, need } from './files.js';
 import { about, at, load } from './parts.js';
 import { Scene } from './scene.js';
 import { SHEETS } from './sheets.js';
+import { swipe } from './swipe.js';
 import { Touch } from './touch.js';
 import { World, standing } from './world.js';
 
@@ -379,7 +380,7 @@ class Studio {
   greet() {
     if (this.set.known) return this.status('');
     const tap = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
-    this.status(this.place === 'flat' ? `${tap} a thing, or take ${this.name} by the hand.` : `Drag beside ${this.name} to look round.`);
+    this.status(this.place === 'flat' ? `${tap} a thing, or take ${this.name} by the hand.` : `Drag beside ${this.name} to look round.`, 'hint');
     this.hint = true;
   }
 
@@ -661,6 +662,8 @@ class Studio {
     place.replaceChildren(...inside.filter(Boolean));
     const picked = place.querySelector('.picks :checked')?.parentElement; // may lie far down in a long list
     place.scrollTop = picked ? picked.offsetTop - place.clientHeight / 2 : 0;
+    const rail = picked?.closest('.tiles'); // on a phone they stand in one row
+    if (rail) rail.scrollLeft = picked.offsetLeft - (rail.clientWidth - picked.clientWidth) / 2;
   }
 
   // something behind the open sheet has changed
@@ -668,10 +671,13 @@ class Studio {
     if (!this.shown) return;
     const inside = $('sheet-inside'),
       at = inside.scrollTop,
+      along = inside.querySelector('.tiles')?.scrollLeft,
       held = document.activeElement.closest('.picks');
     this.fill();
     inside.scrollTop = at;
+    if (along !== undefined && inside.querySelector('.tiles')) inside.querySelector('.tiles').scrollLeft = along;
     if (held) inside.querySelector('.picks :checked')?.focus({ preventScroll: true });
+    this.makeRoom(); // it may be higher now
   }
 
   mark() {
@@ -682,9 +688,10 @@ class Studio {
   makeRoom() {
     const { camera } = this.scene || {};
     if (!camera) return;
-    const wide = innerWidth > 700;
+    const wide = innerWidth > 700,
+      covered = 1 - $('sheet').offsetTop / innerHeight; // by a sheet from below, with the bar
     camera.asideTo = this.shown && wide ? Math.min(0.42, 440 / innerWidth) : 0;
-    camera.upTo = wide ? 0.07 : this.shown ? 0.27 : 0.16; // above the bar and the line, or above a sheet from below
+    camera.upTo = wide ? 0.07 : this.shown ? covered - 0.1 : 0.16; // above the bar and the line, or above the sheet
   }
 
   // ---- the next visit ----
@@ -713,6 +720,7 @@ $('sheet-shut').onclick = () => {
   studio.sheet(studio.shown);
   from?.focus();
 };
+swipe($('sheet'), document.querySelector('#sheet header'), () => innerWidth <= 700, () => $('sheet-shut').click());
 $('line-stop').onclick = () => (studio.trouble ? location.reload() : studio.world.say({ do: 'stop' }));
 addEventListener('keydown', () => (document.documentElement.dataset.keys = ''), true);
 addEventListener('pointerdown', () => delete document.documentElement.dataset.keys, true);

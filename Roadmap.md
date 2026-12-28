@@ -10,6 +10,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] The character creator is a page of NeuralCharacterEngine: 46 sliders for body and face, sizes in cm, poses, softness, skin, eyes and hair
 - [x] The cloth designer is a page of NeuralCloth: outfits for Alex with fabric, colour, pattern and fit of every piece, poses, wind and water; on fast devices NeDO with DAT moves the dresses without sleeves there
 - [x] Character creator and cloth designer have layouts of their own for iPhone and iPad
+- [x] So have the start, with a picture of each part, and the flat: panels from below on an iPhone and at the side on an iPad, which a finger pushes away, and a figure that stays in view from head to foot
 - [x] On your own computer, programs of your own can stand behind the character creator and the clothing
 - [x] The page loads the six other parts while it runs; nothing of them is copied
 - [x] Tap a thing and it is used; a swipe pushes, and whoever falls gets up again; a hand can be taken
@@ -20,7 +21,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] With a dress on, the suit gives way to skin, all but bust, hips and seat, which always stay covered
 - [x] The fuller Alex
 - [x] A pillow is shaken in both hands, and a coat comes off its hook to be looked at
-- [x] A list of clothes with groups and colours, made for fingers
+- [x] A list of clothes in groups, with a picture of each outfit on whoever is there, made for fingers
 - [x] A slider for how tight clothes are, with limits of its own for each outfit; straps and necklines stay where they are
 - [x] T-shirt with trousers, shirt with skirt, and for Sam hoodie with shorts
 - [x] Three more in the list: shirt dress, wrap dress and jumpsuit

@@ -112,46 +112,76 @@ svg {
   flex-direction: column;
   align-items: center;
   justify-content: safe center;
-  gap: clamp(28px, 6vh, 60px);
-  padding: calc(var(--edge) + env(safe-area-inset-top)) var(--edge) calc(var(--edge) + env(safe-area-inset-bottom));
+  gap: clamp(12px, 3.4vh, 34px);
+  --out: clamp(14px, 3.4vw, 44px);
+  padding: calc(var(--out) + env(safe-area-inset-top)) calc(var(--out) + env(safe-area-inset-right)) calc(var(--out) + env(safe-area-inset-bottom))
+    calc(var(--out) + env(safe-area-inset-left));
   background: var(--paper);
 }
 #start h1 {
+  width: 100%;
+  max-width: 1240px;
   margin: 0;
-  font-size: clamp(30px, 5vw, 46px);
+  font-size: clamp(26px, 4.4vmin, 44px);
+  line-height: 1.1;
   font-weight: 650;
   letter-spacing: -0.025em;
 }
+/* three ways, each with a picture that the part itself keeps: side by side, and one below the other where the page is upright */
 #places {
+  width: 100%;
+  max-width: 1240px;
+  flex: 0 1 620px;
+  min-height: 210px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 270px));
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.6vw, 20px);
 }
 #places a {
+  min-height: 0;
   display: grid;
-  grid-template-rows: 1fr auto auto;
-  gap: 4px;
-  min-height: 270px;
-  padding: 26px;
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
   border-radius: 28px;
+  overflow: hidden;
   background: var(--press);
   color: inherit;
   text-decoration: none;
   touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+.cover {
+  position: relative;
+  display: grid;
+  place-items: center;
 }
 #places svg {
   width: 62px;
   height: 62px;
-  margin: -4px 0 0 -6px;
   stroke-width: 1.1;
   color: var(--own);
 }
+#places img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#places [data-way='creator'] img {
+  object-position: 54% 60%;
+}
+#places [data-way='clothing'] img {
+  object-position: 48% 0;
+}
 #places b {
-  font-size: 21px;
+  padding: clamp(10px, 2vh, 20px) 22px 0;
+  font-size: clamp(17px, 2.5vmin, 22px);
+  line-height: 1.25;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-#places span {
+#places b + span {
+  padding: 2px 22px clamp(12px, 2.2vh, 22px);
   color: var(--quiet);
 }
 #places a:active {
@@ -160,6 +190,39 @@ svg {
 @media (hover: hover) {
   #places a:hover {
     background: var(--line);
+  }
+}
+@media (orientation: portrait) {
+  #places {
+    flex: 1 1 auto;
+    grid-template: repeat(3, minmax(128px, 1fr)) / minmax(0, 1fr);
+  }
+  #places a {
+    grid-template: 1fr 1fr / minmax(0, 1fr) minmax(0, 1.06fr);
+  }
+  .cover {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  #places b {
+    align-self: end;
+    padding: 0 12px 0 clamp(18px, 4vw, 40px);
+    font-size: clamp(20px, 3.4vw, 30px);
+  }
+  #places b + span {
+    padding: 4px 12px 0 clamp(18px, 4vw, 40px);
+    font-size: clamp(15px, 2.1vw, 19px);
+  }
+}
+@media (max-height: 420px) {
+  #places a {
+    border-radius: 20px;
+  }
+  #places b,
+  #places b + span {
+    padding-inline: 14px;
+  }
+  #places b + span {
+    font-size: 14px;
   }
 }
 #back {
@@ -248,6 +311,10 @@ svg {
   }
 }
 #sheet header {
+  position: relative;
+  touch-action: none; /* a finger can push the sheet away here */
+  user-select: none;
+  -webkit-user-select: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -390,8 +457,61 @@ small {
   color: var(--own);
   font-weight: 600;
 }
+/* the same with pictures: tiles side by side */
+.tiles .side {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.picks.tiles {
+  margin: 0 -10px 16px;
+}
+.tiles h3 {
+  margin: 0 6px 4px;
+}
+.tiles .group:first-child {
+  margin-top: 0;
+}
+.tiles span {
+  height: 100%;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px 5px 7px;
+  border-radius: 16px;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+}
+.tiles img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 132 / 150;
+  object-fit: cover;
+  object-position: 50% 12%;
+  border-radius: 12px;
+  background: var(--press);
+}
+/* what belongs to no group is a low row, as wide as the panel */
+@media (min-width: 701px) {
+  .tiles .group:not(:has(h3)) label {
+    grid-column: 1 / -1;
+  }
+  .tiles .group:not(:has(h3)) span {
+    flex-direction: row;
+    gap: 12px;
+    font-size: 15px;
+  }
+  .tiles .group:not(:has(h3)) img {
+    width: 46px;
+    height: 46px;
+  }
+}
+.tiles :checked + span {
+  background: var(--own);
+  color: var(--on-own);
+}
 /* a tick */
-.picks :checked + span::after {
+.picks:not(.tiles) :checked + span::after {
   content: '';
   width: 7px;
   height: 13px;
@@ -639,7 +759,7 @@ input[role='switch']:checked::after {
 }
 @media (hover: hover) {
   .rows button:hover,
-  .picks label:hover span,
+  .picks label:hover :not(:checked) + span,
   #choices button:hover,
   #bar button:hover,
   #sheet-shut:hover,
@@ -665,6 +785,12 @@ input[role='switch']:checked::after {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+/* beside an open sheet it stands in the middle of what is left */
+:root[data-open] #line {
+  --taken: calc(var(--sheet) + var(--bar) + 2 * var(--edge) + env(safe-area-inset-right));
+  left: calc((100% - var(--taken)) / 2);
+  max-width: calc(100% - var(--taken) - 2 * var(--edge));
 }
 #line p {
   min-width: 0;
@@ -757,31 +883,6 @@ input[role='switch']:checked::after {
 
 /* ---- narrow: the bar is below, and the sheet comes from there ---- */
 @media (max-width: 700px) {
-  #places {
-    grid-template-columns: minmax(0, 420px);
-    width: 100%;
-    justify-content: center;
-    gap: 12px;
-  }
-  #places a {
-    grid-template: auto auto / 62px 1fr;
-    column-gap: 16px;
-    align-content: center;
-    min-height: 116px;
-    padding: 18px 20px;
-    border-radius: 24px;
-  }
-  #places svg {
-    grid-row: 1 / 3;
-    width: 58px;
-    height: 58px;
-    margin: 0;
-    align-self: center;
-  }
-  #places b {
-    align-self: end;
-    font-size: 19px;
-  }
   #bar {
     inset: auto 0 0 0;
     transform: none;
@@ -815,8 +916,65 @@ input[role='switch']:checked::after {
     width: max-content;
   }
   :root[data-open] #line {
-    bottom: auto;
-    top: calc(var(--edge) + env(safe-area-inset-top));
+    inset: calc(var(--edge) + env(safe-area-inset-top)) var(--edge) auto auto;
+    max-width: calc(100% - 2 * var(--edge) - 52px); /* the way back stands to the left */
+    min-height: 44px;
+    border-radius: 22px;
+    transform: none;
+  }
+  :root[data-open] #line.hint {
+    display: none;
+  }
+  :root[data-open] #back {
+    width: 44px;
+    padding: 0 0 0 9px;
+  }
+  :root[data-open] #back span {
+    display: none;
+  }
+  #sheet header {
+    padding-top: 16px;
+  }
+  #sheet header::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 36px;
+    height: 5px;
+    margin-left: -18px;
+    border-radius: 3px;
+    background: var(--line);
+  }
+  /* all tiles in one row, so that the figure keeps the larger half of the picture */
+  .picks.tiles {
+    display: flex;
+    gap: 14px;
+    margin: 0 -22px 12px;
+    padding: 0 18px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .tiles .group,
+  .tiles .group:first-child {
+    flex: none;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .tiles .group:not(:has(h3)) {
+    padding-top: 26px;
+  }
+  .tiles h3 {
+    height: 22px;
+  }
+  .tiles .side {
+    flex: 1;
+    display: flex;
+  }
+  .tiles label {
+    width: 92px;
   }
 }
 @keyframes from-below {
@@ -827,14 +985,19 @@ input[role='switch']:checked::after {
 }
 /* low and wide, a phone on its side */
 @media (max-height: 420px) and (min-width: 701px) {
+  :root {
+    --edge: 10px;
+    --bar: 74px;
+    --sheet: 320px;
+  }
   #bar button {
-    height: calc((100vh - 48px) / 5);
+    height: max(44px, calc((100vh - 2 * var(--edge) - 20px) / 5));
+    gap: 1px;
+    font-size: 11px;
   }
-  #bar span {
-    display: none;
-  }
-  #bar {
-    width: 60px;
+  #bar svg {
+    width: 22px;
+    height: 22px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
