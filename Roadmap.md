@@ -6,7 +6,8 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 
 ## Done
 
-- [x] A start with three ways to go: character creator, clothing and flat. The first two have a bright room of their own, so nobody has to wait for the flat
+- [x] A start with three ways to go: character creator, clothing and flat. Clothing has a bright room of its own, so nobody has to wait for the flat
+- [x] The character creator is a page of NeuralCharacterEngine: 46 sliders for body and face, sizes in cm, poses, softness, skin, eyes and hair
 - [x] On your own computer, programs of your own can stand behind the character creator and the clothing
 - [x] The page loads the six other parts while it runs; nothing of them is copied
 - [x] Tap a thing and it is used; a swipe pushes, and whoever falls gets up again; a hand can be taken
@@ -35,7 +36,8 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 ## Next
 
 - [ ] More clothes to choose from: jackets, tops, trousers and skirts, sewn in NeuralCloth like the dresses
-- [ ] Measures of the body in the character creator: height, waist, hips and the like
+- [ ] A cloth designer behind the clothing: cut, fabric, colour and fit, step by step
+- [ ] Figures from the character creator in the clothing and in the flat
 - [ ] Tests on a real iPad and phone, and in Firefox
 
 What is known not to work well yet stands in the [README](README.md).
@@ -44,7 +46,7 @@ What is known not to work well yet stands in the [README](README.md).
 
 | Repo | Status |
 | --- | --- |
-| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine/blob/main/Roadmap.md) | works, online: balance, steps, falls and getting up. Whoever fell beside a wall now moves away from it while getting up. The ankles are being worked on. |
+| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine/blob/main/Roadmap.md) | works, online: balance, steps, falls and getting up. Whoever fell beside a wall now moves away from it while getting up. It has a character creator for Alex. The ankles are being worked on. |
 | [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion/blob/main/Roadmap.md) | works, online: 128 ready movements, and movements made to measure for a body and a place. |
 | [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth/blob/main/Roadmap.md) | works, online: nine outfits for Alex and ten for Sam, six of them dresses, which find back to their place after falls, jumps and sitting, and a slider that makes them tighter or looser. New in Python: small folds for tight fabric. |
 | [NeuralHome](https://github.com/DragonLord1998/NeuralHome/blob/main/Roadmap.md) | works, online: a furnished flat with a cushion that gives way to the arms round it, a small cabin, and a bright room to look at somebody. |

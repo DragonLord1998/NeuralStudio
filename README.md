@@ -12,11 +12,11 @@ It needs WebGPU. Chrome and Edge have it on computers and Android, Safari on a M
 
 It opens with three ways to go, and the button at the top left leads back:
 
-- **Character creator:** Alex, Sam or a file of your own in a bright room; skin, eyes, hair, softness, muscles, breath and sweat.
+- **Character creator:** the one of [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine/tree/main/creator): 46 sliders for body and face, sizes in cm, poses, softness, skin, eyes and hair of Alex.
 - **Clothing:** the same room, with all outfits and how tight they are.
 - **Flat:** they live at home and use everything.
 
-An address can lead straight to one of them: `#creator`, `#clothing`, `#flat`. In the flat:
+An address can lead straight to the last two: `#clothing`, `#flat`. `#creator` opens a bright room where Alex, Sam or a file of your own gets another skin, softness, muscles, breath and sweat. In the flat:
 
 - Tap a thing and choose what to do with it. Alex walks there, opens the doors on the way, and does it.
 - Tap the floor, and Alex goes there.
@@ -101,7 +101,7 @@ As every part is loaded live, the first question when something looks wrong is w
 
 ## Still open
 
-- The character creator changes how somebody looks and feels, not the measures of the body: Alex and Sam have the size they were made with.
+- A figure made in the character creator cannot be taken into the clothing or the flat yet: there Alex and Sam have the size they were made with.
 - Tried by us on Linux only: in Chromium with a mouse and simulated fingers, and in Firefox 162, where WebGPU has to be switched on by hand. An iPad and phones have not been tried.
 - In Safari Alex did not load for a visitor: "color target pixel format ... is incompatible with shader output data type". Since NeuralShaders b2f9ea4 has mended that, the same visitor sees Alex.
 - The first visit is a large download. The flat and Alex can be seen before all of it is there.

@@ -734,7 +734,7 @@ file(new URL('../programs.json', import.meta.url).href)
   .then((data) => {
     const programs = data ? JSON.parse(new TextDecoder().decode(data)) : {};
     for (const [name, address] of Object.entries(programs)) {
-      const way = document.querySelector(`#places a[href="#${name}"]`);
+      const way = document.querySelector(`#places a[data-way="${name}"]`);
       if (way && /^https?:/.test(address)) way.href = address;
     }
   })
