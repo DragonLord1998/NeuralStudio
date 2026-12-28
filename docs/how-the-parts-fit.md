@@ -22,7 +22,7 @@ Metres, seconds, radians, y up, the common pose and the roles of [formats.md](ht
 
 ## The start
 
-The start (`#start` in `index.html`) is three plain links: to the character creator, a page of its own at `../NeuralCharacterEngine/creator/`, and to `#clothing` and `#flat`. `#creator` is a room for looks and softness that the start does not name. `PLACES` in `web/studio.js` says what each of them needs: its room (a home of NeuralHome; `studio` is the bright empty one), which sheets, and whether somebody finds something to do alone. Only the first one that is chosen opens anything; from then on the room changes and the rest stays loaded. At the start nothing is drawn and the world rests.
+The start (`#start` in `index.html`) is three plain links: to two pages of their own, the character creator at `../NeuralCharacterEngine/creator/` and the cloth designer at `../NeuralCloth/designer/`, and to `#flat`. `#creator` and `#clothing` are rooms for looks and for the ready outfits that the start does not name. `PLACES` in `web/studio.js` says what each of them needs: its room (a home of NeuralHome; `studio` is the bright empty one), which sheets, and whether somebody finds something to do alone. Only the first one that is chosen opens anything; from then on the room changes and the rest stays loaded. At the start nothing is drawn and the world rests.
 
 `programs.json` can put another address behind the first two. Online it is empty. `python -m neuralstudio --creator ADDRESS --clothing ADDRESS` answers with the addresses that can be reached at that moment, so nothing about them is ever written into a file of the site.
 

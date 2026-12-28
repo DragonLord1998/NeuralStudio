@@ -13,10 +13,10 @@ It needs WebGPU. Chrome and Edge have it on computers and Android, Safari on a M
 It opens with three ways to go, and the button at the top left leads back:
 
 - **Character creator:** the one of [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine/tree/main/creator): 46 sliders for body and face, sizes in cm, poses, softness, skin, eyes and hair of Alex.
-- **Clothing:** the same room, with all outfits and how tight they are.
+- **Cloth designer:** the one of [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth/tree/main/designer): clothes for Alex, with fabric, colour, pattern and fit of every piece, poses, wind and water.
 - **Flat:** they live at home and use everything.
 
-An address can lead straight to the last two: `#clothing`, `#flat`. `#creator` opens a bright room where Alex, Sam or a file of your own gets another skin, softness, muscles, breath and sweat. In the flat:
+The first two are pages of their own, with layouts for iPhone and iPad. `#flat` leads straight to the flat. Two bright rooms of this page are still there for Alex, Sam or a file of your own: `#creator` for skin, softness, muscles, breath and sweat, `#clothing` for the ready outfits. In the flat:
 
 - Tap a thing and choose what to do with it. Alex walks there, opens the doors on the way, and does it.
 - Tap the floor, and Alex goes there.
@@ -24,7 +24,7 @@ An address can lead straight to the last two: `#clothing`, `#flat`. `#creator` o
 - Drag beside the figure to look round. Two fingers or the wheel come closer; far away the flat becomes a model.
 - "Live here" under Home: left alone, Alex finds something to do.
 
-**Where it stands (28 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, clothing, and the flat, where Alex or Sam lives, uses everything and wears one of nine outfits, Sam one of ten. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (28 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of nine outfits, Sam one of ten. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Run it on your own computer
 
@@ -101,7 +101,7 @@ As every part is loaded live, the first question when something looks wrong is w
 
 ## Still open
 
-- A figure made in the character creator cannot be taken into the clothing or the flat yet: there Alex and Sam have the size they were made with.
+- A figure made in the character creator cannot be taken into the cloth designer or the flat yet: there Alex and Sam have the size they were made with.
 - Tried by us on Linux only: in Chromium with a mouse and simulated fingers, and in Firefox 162, where WebGPU has to be switched on by hand. An iPad and phones have not been tried.
 - In Safari Alex did not load for a visitor: "color target pixel format ... is incompatible with shader output data type". Since NeuralShaders b2f9ea4 has mended that, the same visitor sees Alex.
 - The first visit is a large download. The flat and Alex can be seen before all of it is there.
