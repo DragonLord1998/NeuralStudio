@@ -49,7 +49,7 @@ python -m neuralstudio --creator http://localhost:8770/ --clothing http://localh
 
 Each is offered as long as it answers. The addresses stay on this computer; the page online always has the studio's own.
 
-## What works
+## Completed
 
 - [x] Two free characters, Alex and Sam, or your own `.glb` with a skeleton; tone of the skin, colour of eyes and hair
 - [x] Movement: a list of 120 to search, with speed and blending; walking, being led, pushed and pulled, falling and getting up again
@@ -62,6 +62,23 @@ Each is offered as long as it answers. The addresses stay on this computer; the 
 - [x] The shower, the taps and the bath wet skin, hair and suit, a towel dries them, and the bath rises when somebody gets in
 - [x] Muscles tighten under the skin where a movement needs them, as long as the device has time for it; a slider shows more or less of them
 - [x] Clothes over the suit, sewn for Alex and Sam: what NeuralCloth lists for each of them can be put on and taken off: a dress, a shirt dress, a wrap dress, a jumpsuit, T-shirt and trousers, shirt and skirt, and for Sam also hoodie and shorts. They fall and fold on the graphics card, and get wet. While they are on, the suit gives way to skin, all but bust, hips and seat, which always stay covered. A slider makes them tighter or looser, as far as each outfit is good for; necklines, straps and belts stay as they were sewn
+
+## Planned
+
+In progress:
+
+- [ ] Nothing of what always stays covered shows at the armholes of the dress
+- [ ] Skirts and dresses that stay down while somebody sits
+- [ ] Tight clothes that press into soft tissue as they do in people
+
+Next:
+
+- [ ] Layouts of their own for iPhone and iPad at the start and in the flat
+- [ ] More clothes: jackets, tops, trousers and skirts
+- [ ] Clothes from the cloth designer and figures from the character creator in the flat
+- [ ] Tests on a real iPad and in Firefox
+
+The full list, brought up to date with every change: [Roadmap.md](Roadmap.md).
 
 ## How it is made
 
@@ -118,15 +135,15 @@ As every part is loaded live, the first question when something looks wrong is w
 
 Seven repos that fit together. Each one is meant to work alone, and all of them will share one character format and one motion format.
 
-| Repo | What it does |
-| --- | --- |
-| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) | Loads a character and moves it: balance, pushes, falls, getting up, blending, gaze, touch |
-| [NeuralBody](https://github.com/DragonLord1998/NeuralBody) | Soft tissue, muscles, tendons, ribs and lungs, and how much blood and sweat reach the skin |
-| [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders) | How a character looks: skin, eyes, lips, nails, hair, sweat and wetness |
-| [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion) | Turns text into animations that are cleaned, looped and ready to blend |
-| [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth) | Cuts, sews and simulates clothes: fabrics, zips, buttons, belts, straps, elastic |
-| [NeuralHome](https://github.com/DragonLord1998/NeuralHome) | A furnished flat where a character can use everything |
-| **NeuralStudio** (you are here) | Puts all parts together in one app |
+| Repo | What it does | Demo |
+| --- | --- | --- |
+| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) | Loads a character and moves it: balance, pushes, falls, getting up, blending, gaze, touch | [open](https://dragonlord1998.github.io/NeuralCharacterEngine/) |
+| [NeuralBody](https://github.com/DragonLord1998/NeuralBody) | Soft tissue, muscles, tendons, ribs and lungs, and how much blood and sweat reach the skin | [open](https://dragonlord1998.github.io/NeuralBody/) |
+| [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders) | How a character looks: skin, eyes, lips, nails, hair, sweat and wetness | [open](https://dragonlord1998.github.io/NeuralShaders/) |
+| [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion) | Turns text into animations that are cleaned, looped and ready to blend | [open](https://dragonlord1998.github.io/NeuralMotion/) |
+| [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth) | Cuts, sews and simulates clothes: fabrics, zips, buttons, belts, straps, elastic | [open](https://dragonlord1998.github.io/NeuralCloth/) |
+| [NeuralHome](https://github.com/DragonLord1998/NeuralHome) | A furnished flat where a character can use everything | [open](https://dragonlord1998.github.io/NeuralHome/) |
+| **NeuralStudio** (you are here) | Puts all parts together in one app | [open](https://dragonlord1998.github.io/NeuralStudio/) |
 
 ## Characters
 
