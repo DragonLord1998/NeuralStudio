@@ -88,11 +88,20 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
         const b = all[k % 3 === 2 ? k - 2 : k + 1];
         drawn = Math.max(drawn, long(d, 6, a, b) - long(clothes.home, 3, a, b));
       });
-      return { many, slid: slid[Math.floor(0.95 * many)], most: slid.at(-1), drawn, broken: !d.every(Number.isFinite), lost: clothes.state.lost };
+      return {
+        many,
+        slid: slid[Math.floor(0.95 * many)],
+        most: slid.at(-1),
+        drawn,
+        broken: !d.every(Number.isFinite),
+        lost: clothes.state.lost,
+        mends: wardrobe.mending,
+        off: clothes.state.off,
+      };
     }, first);
   const right = (f) => !f.broken && !f.lost && f.slid < SLID && f.drawn < DRAWN,
     how = (f) =>
-      `${f.many} points, ${(100 * f.slid).toFixed(0)} cm from their place, at most ${(100 * f.most).toFixed(0)}; drawn out by ${(100 * f.drawn).toFixed(1)} cm`;
+      `${f.many} points, ${(100 * f.slid).toFixed(0)} cm from their place, at most ${(100 * f.most).toFixed(0)}; drawn out by ${(100 * f.drawn).toFixed(1)} cm; off ${f.off.toFixed(2)}${f.lost ? ', lost' : ''}${f.mends ? ', being put right' : ''}`;
   const fits = async (when, first = false) => {
     const f = await fabric(first);
     check(`${when}: the clothes are where they belong`, right(f), how(f));
