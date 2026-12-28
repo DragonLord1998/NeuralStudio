@@ -3,4 +3,4 @@ NeuralHome d0a3756
 NeuralShaders e5256a2
 NeuralBody 833e66f
 NeuralMotion d11a366
-NeuralCloth 5f15bff
+NeuralCloth 1723af4
