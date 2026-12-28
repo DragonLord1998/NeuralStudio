@@ -43,10 +43,12 @@ export class Scene {
     return home;
   }
 
-  // What hair can lie on. Only when something has changed: each new list wakes the hair
+  // What hair and clothes can lie on. Only when something has changed: each new list wakes the hair
   furnish() {
     const { home, person } = this;
-    if (home && person) person.drawing.values({ boxes: home.surfaces, floor: 0 });
+    if (!home || !person) return;
+    person.drawing.values({ boxes: home.surfaces, floor: 0 });
+    person.clothes?.furnish(home.surfaces);
   }
 
   get aspect() {
@@ -64,12 +66,14 @@ export class Scene {
       ahead: v.ahead,
       places: there ? LOOKS.map((role) => person.joint(role)).filter(Boolean) : [],
     });
+    if (there) person.clothes?.step(dt);
     const encoder = device.createCommandEncoder(),
-      time = performance.now() / 1000;
+      time = performance.now() / 1000,
+      worn = there ? [person.drawing, person.clothes?.fabric].filter(Boolean) : []; // the skin, and what lies over it
     const light = there && home.lightOn([there[0], Math.max(0.5, there[1] + 0.2), there[2]], dt);
-    home.prepare(encoder, { dt, view: v.matrix, casters: there ? [person.drawing.cast] : [], light });
-    if (there)
-      person.drawing.prepare(encoder, {
+    home.prepare(encoder, { dt, view: v.matrix, casters: worn.map((w) => w.cast), light });
+    for (const w of worn)
+      w.prepare(encoder, {
         time,
         dt,
         view: Float32Array.from(v.matrix),
@@ -77,10 +81,11 @@ export class Scene {
         width,
         height,
         light,
+        casters: worn.filter((o) => o !== w).map((o) => o.cast),
       });
     const pass = encoder.beginRenderPass(screen.pass(this.context.getCurrentTexture()));
     home.drawSolid(pass);
-    if (there) person.drawing.draw(pass);
+    for (const w of worn) w.draw(pass);
     home.drawClear(pass);
     pass.end();
     device.queue.submit([encoder.finish()]);

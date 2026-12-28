@@ -13,6 +13,7 @@ Metres, seconds, radians, y up, the common pose and the roles of [formats.md](ht
  touch.js    fingers and keys              world.py       one character at home
  scene.js    one picture: home, person     nce, neuralhome, neuralbody.blood
  person.js   the skin of the .glb
+ clothes.js  what is worn over it
  world.js    messages, bones in between
 
                                            second worker, of NeuralBody
@@ -125,6 +126,7 @@ screen.done(dt); // after the submit
 
 - Flesh follows the moments of the world, thirty a second, not the pictures. The picture is a little more than a moment behind the world, so the skin is there in time.
 - `Life(engine)` of `neuralbody.blood` drives breath, heartbeat, colour and sweat from one number, how hard the engine says the joints work. Warmth and sweat go six times faster than in life (`blood.pace`), the heart and the breath do not. It takes the place of the engine's own breath (`engine.soul.breathe`). Ten times a second the world sends what `life.tell()` says, for 37 zones of the skin; the page adds what the sliders say (`Studio.added`), `flesh.moment` spreads it over the points, and `flesh.at` gives it back for `character.values`.
+- Clothes (`web/clothes.js`): `openWardrobe` of NeuralCloth has the outfits and moves the fabric, `createFabric` of NeuralShaders draws it. For every picture the wardrobe gets the bones and the same `offset` that the skin is drawn with, so clothes lie on the flesh as it is now. The old outfit stays on until the new one lies on the body; then the fabric and `character.dents` change together. `scene.js` gives skin and fabric each other's shadow (`casters`), and the furniture of the home to the wardrobe (`furnish`). The suit is part of the skin: without an outfit, while one is on its way and when one cannot be loaded, it is what one sees.
 
 ## Still done here, and whose it is
 
@@ -137,7 +139,3 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 | A file for what only reads files | `from_file` | NeuralCharacterEngine (`Motion.load`), NeuralHome (`Flat`) |
 
 What stays here, because it needs two parts at once: the direction of a push by the free floor, and starting Python from a kept memory.
-
-## Not here yet
-
-- **NeuralCloth.** Cutting and sewing use NumPy and SciPy, the simulation PyTorch, which Pyodide does not have. A version for WebGPU is being written there.

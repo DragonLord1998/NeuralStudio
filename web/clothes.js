@@ -1,0 +1,62 @@
+// What somebody wears over the suit: NeuralCloth moves it, NeuralShaders draws it. The suit belongs to the skin and always stays.
+import { load } from './parts.js';
+
+const [{ openWardrobe }, { createFabric }] = await Promise.all([load('NeuralCloth', 'wardrobe'), load('NeuralShaders', 'all')]);
+const WIDE = 1.1; // metres round the middle of the body that the clothes lie in
+
+export class Clothes {
+  // glb: the file that the person was made from; the wardrobe refuses another version of it
+  static async open(scene, person, who, glb) {
+    return Object.assign(new Clothes(), { scene, person, fabric: null, wardrobe: await openWardrobe(scene.device, { character: who, glb }) });
+  }
+
+  get outfits() {
+    return this.wardrobe.outfits;
+  }
+
+  has(id) {
+    return this.outfits.some((o) => o.id === id);
+  }
+
+  get now() {
+    return { bones: this.person.numbers.subarray(0, 12 * this.person.count), offset: this.person.by || null };
+  }
+
+  // id of an outfit, or '' for the suit alone. What is worn stays on until the new one lies on the body. -> whether it has been put on
+  async wear(id) {
+    const { wardrobe, person, scene } = this;
+    while (!person.numbers) await new Promise(requestAnimationFrame); // it has to stand somewhere
+    let made = null;
+    const draw = async ({ home, faces, parts, drawn, wet }) =>
+      (made = await createFabric(scene.device, scene.options, { points: home, faces, parts, drawn, wet }));
+    try {
+      if (!id) wardrobe.off();
+      else if (!(await wardrobe.wear(id, this.now, draw))) return (made?.destroy(), false);
+    } catch (e) {
+      made?.destroy();
+      throw e;
+    }
+    this.fabric?.destroy();
+    this.fabric = made;
+    person.drawing.dents(wardrobe.dents);
+    return true;
+  }
+
+  furnish(rows) {
+    this.wardrobe.furnish(rows);
+  }
+
+  // before every picture, with a submit of its own
+  step(dt) {
+    const { device } = this.scene,
+      encoder = device.createCommandEncoder();
+    this.wardrobe.step(encoder, this.now, dt);
+    device.queue.submit([encoder.finish()]);
+    this.fabric?.around(this.person.middle, WIDE);
+  }
+
+  destroy() {
+    this.fabric?.destroy();
+    this.wardrobe.destroy();
+  }
+}

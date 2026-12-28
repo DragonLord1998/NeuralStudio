@@ -16,7 +16,7 @@ It needs WebGPU. Chrome and Edge have it on computers and Android, Safari on a M
 
 ```
 git clone https://github.com/DragonLord1998/NeuralStudio && cd NeuralStudio
-for part in NeuralCharacterEngine NeuralBody NeuralShaders NeuralMotion NeuralHome; do git clone https://github.com/DragonLord1998/$part ../$part; done
+for part in NeuralCharacterEngine NeuralBody NeuralShaders NeuralMotion NeuralCloth NeuralHome; do git clone https://github.com/DragonLord1998/$part ../$part; done
 pip install numpy scipy mujoco && python -m neuralstudio
 ```
 
@@ -39,7 +39,7 @@ python -m neuralmotion home alex ../NeuralHome/home/flat.json ../NeuralHome/home
 - [x] What they use lies in the hand, with the fingers closed round it: a cup, a book that is open while they read, the broom in both hands
 - [x] The shower, the taps and the bath wet skin, hair and suit, a towel dries them, and the bath rises when somebody gets in
 - [x] Muscles tighten under the skin where a movement needs them, as long as the device has time for it; a slider shows more or less of them
-- [ ] Clothes: NeuralCloth moves them with PyTorch, which does not run in a browser. A version for WebGPU is being written
+- [x] Clothes over the suit, sewn for Alex and Sam: what NeuralCloth has for each of them can be put on and taken off. They fall and fold on the graphics card, and get wet. The suit always stays underneath
 
 ## How it is made
 
@@ -57,6 +57,7 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 | From opening the page (files from the same computer) until Alex moves | 5 s, and 10 to 14 s when the processor was busy with other work |
 | A picture of 1366 x 1024 points | 33 ms of the graphics card, so about 30 pictures a second at rest |
 | The same with 956 x 717 points, chosen by itself while something moves | 22 ms, 44 pictures a second while walking; 26 ms, 37 while dancing; 33 ms, 30 close to the face |
+| Clothes, a page of 1180 x 820 points of which it draws 50 to 60 %: pictures a second standing, walking | 60, 60 in the suit alone; 55 to 60, 30 to 38 in the dress; 44 to 59, 26 to 36 in shirt and skirt; 45 to 58, 18 to 22 in T-shirt and trousers; 56, 17 in hoodie and shorts |
 | Soft parts and breath, for each moment, in a worker of their own | 6 to 7 ms; pictures a second stay the same within 3 % |
 | One moment of the world (30 a second) while standing, while walking | 7 to 9 ms, 14 to 21 ms |
 | ... while balancing after a push (Node.js, the same files) | 42 ms, so it goes slower than real time there |
@@ -70,6 +71,7 @@ python -m unittest discover tests       # the world without a browser: uses, fal
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser
 node tests/touch.js                     # one finger and two, on a tablet and a phone
+node tests/clothes.js                   # every outfit, on somebody who walks, sits, jumps, falls, sleeps and gets wet
 node tests/parts.js                     # nothing of the other parts is in the site, and what the page does when one of them or WebGPU is missing, or the server is busy
 ```
 
@@ -80,6 +82,8 @@ As every part is loaded live, the first question when something looks wrong is w
 - Tried on Linux only: in Chromium with a mouse and simulated fingers, and in Firefox 162, where WebGPU has to be switched on by hand. Safari, an iPad and phones have not been tried.
 - The first visit is a large download. The flat and Alex can be seen before all of it is there.
 - When Alex is pushed around, a slow processor cannot keep up; then everything goes a little slower instead of jerking.
+- On a small graphics card most clothes make walking jerky: fewer than 30 pictures a second (see above).
+- After a fall or jumps clothes can hang torn or bunched up until they are put right again; that took 1 to 8 seconds when it was measured, and up to 15 or more on a busy machine. The suit stays where it is.
 - Soft parts do not feel hands, seats or beds yet, they only hang and swing.
 - A hand can still pass through the body or a thing in some movements.
 - The suit is part of the characters and always stays on.

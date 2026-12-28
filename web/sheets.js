@@ -113,12 +113,22 @@ export const SHEETS = {
     ];
   },
 
-  clothes() {
+  clothes(studio) {
+    const { person, set } = studio;
     return [
       'Clothes',
-      note(
-        'There is nothing to put on yet. The clothes of NeuralCloth are cut and sewn from real patterns, and the part that lets them fall and fold in a browser is still being written.',
-      ),
+      person?.clothes
+        ? choice(
+            'Worn over the suit',
+            [['', 'Suit only'], ...person.clothes.outfits.map((o) => [o.id, o.name])],
+            person.clothes.has(set.wear) ? set.wear : '',
+            (id) => studio.wear(id),
+          )
+        : note(
+            set.who === 'own'
+              ? 'Clothes are sewn for one body. There are some for Alex and Sam.'
+              : 'The clothes are not here yet. If they do not come, load the page again.',
+          ),
       note('The suit is part of the character and always stays on.'),
     ];
   },

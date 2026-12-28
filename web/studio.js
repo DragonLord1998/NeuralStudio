@@ -12,6 +12,7 @@ const $ = (id) => document.getElementById(id),
   NAMES = { alex: 'Alex', sam: 'Sam' },
   PUBLIC = /^[a-z]+$/,
   PERSON = new URL('./person.js', import.meta.url).href,
+  CLOTHES = new URL('./clothes.js', import.meta.url).href,
   FLOOR = ['falling', 'lying', 'getting up'], // somebody is on the floor, or soon
   BODY = { falling: 'Falling', lying: 'Lying on the floor', 'getting up': 'Getting up', led: 'Coming along' };
 
@@ -36,6 +37,7 @@ class Studio {
       live: true,
       iris: '#5b7f8c',
       hair: '',
+      wear: '', // an outfit over the suit
       tone: null,
       blood: 0,
       sweat: 0,
@@ -50,7 +52,7 @@ class Studio {
       search: '',
       known: false,
     };
-    for (const k of ['who', 'home', 'light', 'live', 'iris', 'hair', 'soft', 'muscles', 'breath', 'loop', 'speed', 'blend', 'known'])
+    for (const k of ['who', 'home', 'light', 'live', 'iris', 'hair', 'wear', 'soft', 'muscles', 'breath', 'loop', 'speed', 'blend', 'known'])
       if (typeof kept[k] === typeof this.set[k]) this.set[k] = kept[k];
     if (!(this.set.who in NAMES)) this.set.who = 'alex';
     if (!['flat', 'cabin'].includes(this.set.home)) this.set.home = 'flat';
@@ -215,7 +217,9 @@ class Studio {
     const { set } = this;
     person.drawing.look({ iris: set.iris, tone: set.tone, hair: set.hair });
     this.feel({});
-    if (set.who !== 'own') this.soften(person, set.who);
+    if (set.who === 'own') return;
+    this.soften(person, set.who);
+    this.dress(person, set.who, file);
   }
 
   // Soft parts come a little after the picture: without them somebody can be seen just as well. NeuralBody has worked them out beforehand for Alex
@@ -242,6 +246,39 @@ class Studio {
       if (this.shown === 'body') this.refresh();
     } catch (e) {
       console.warn('without soft parts:', e.message);
+    }
+  }
+
+  // Clothes come after the picture too. They are sewn for the bodies of Alex and Sam
+  async dress(person, who, glb) {
+    try {
+      const { Clothes } = await module(CLOTHES),
+        clothes = await Clothes.open(this.scene, person, who, glb);
+      if (this.person !== person) return clothes.destroy();
+      person.clothes = clothes;
+      this.scene.furnish();
+      if (this.shown === 'clothes') this.refresh();
+      if (clothes.has(this.set.wear)) await this.wear(this.set.wear); // else the wish waits for somebody whom it was sewn for
+    } catch (e) {
+      console.warn('without clothes:', e.message);
+    }
+  }
+
+  // id of an outfit, or '' for the suit alone, which stays underneath in any case
+  async wear(id) {
+    const { person, name } = this,
+      { clothes } = person;
+    this.set.wear = id;
+    this.keep();
+    if (id) this.status(`${name} is getting changed`, 'busy');
+    try {
+      if (await clothes.wear(id)) this.status('');
+    } catch (e) {
+      if (this.person !== person) return; // somebody else has come meanwhile
+      console.error(e);
+      this.set.wear = clothes.wardrobe.worn || '';
+      this.status(`These clothes could not be put on: ${e.message}`, 'wrong', 6);
+      this.refresh();
     }
   }
 

@@ -58,6 +58,7 @@ export class Person {
 
   destroy() {
     this.flesh?.end();
+    this.clothes?.destroy();
     this.drawing.destroy();
   }
 }
