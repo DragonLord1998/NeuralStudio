@@ -224,6 +224,14 @@ async function visit(browser, address, [width, height]) {
   // ---- the five places ----
   const low = [];
   for (const name of ['character', 'body', 'clothes', 'movement', 'home']) {
+    if (name === 'clothes' && (await until(() => studio.person?.clothes)))
+      await page.evaluate(() => {
+        // as if NeuralCloth had many
+        const { wardrobe } = studio.person.clothes,
+          made = (i) => ({ id: `o${i}`, name: `Outfit ${i}`, group: i < 9 ? 'Dresses' : 'Tops and trousers', colour: `hsl(${24 * i} 40% 45%)` });
+        window.own = [wardrobe.outfits, studio.set.wear];
+        [wardrobe.outfits, studio.set.wear] = [Array.from({ length: 15 }, (_, i) => made(i)), 'o13'];
+      });
     await press(`[data-sheet=${name}]`);
     const open = await until((n) => studio.shown === n && !document.getElementById('sheet').hidden, name, 4000);
     await wait(500);
@@ -232,7 +240,7 @@ async function visit(browser, address, [width, height]) {
         high = (e) => e.getBoundingClientRect().height;
       return {
         out: b.left < 0 || b.top < -0.5 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5,
-        low: [...document.querySelectorAll('#sheet :is(button, input[type=range], .toggle, .choice label, .swatches label)')]
+        low: [...document.querySelectorAll('#sheet :is(button, input[type=range], .toggle, .choice label, .picks label, .swatches label)')]
           .filter((e) => high(e) && high(e) < 43.5)
           .map(
             (e) =>
@@ -243,6 +251,47 @@ async function visit(browser, address, [width, height]) {
     if (!open || seen.out) say(`${name} opens and fits`, false);
     low.push(...seen.low.map((t) => `${name}: ${t}`));
     await look(name);
+    if (name === 'clothes') {
+      const place = page.locator('#sheet-inside'),
+        list = () =>
+          place.evaluate((e) => {
+            const all = [...e.querySelectorAll('.picks label')],
+              { top, bottom } = e.getBoundingClientRect(),
+              seen = (label) => label.getBoundingClientRect().top > top - 1 && label.getBoundingClientRect().bottom < bottom + 1,
+              picked = all.findIndex((label) => label.control.checked);
+            return {
+              names: all.length,
+              heads: [...e.querySelectorAll('.picks h3')].map((h) => h.textContent).join(),
+              picked: all[picked]?.textContent,
+              shown: seen(all[picked]),
+              first: seen(all[0]),
+              longer: e.scrollHeight - e.clientHeight,
+            };
+          }),
+        far = await list(),
+        b = await place.boundingBox(),
+        x = b.x + b.width / 2;
+      say('fifteen outfits stand in their groups', far.names === 16 && far.heads === 'Dresses,Tops and trousers', `${far.names - 1} in ${far.heads}`);
+      say('the one that is worn is marked, and in sight', far.picked === 'Outfit 13' && far.shown, far.picked);
+      for (let k = 0; k < 8 && !(await list()).first; k++) {
+        await slide(
+          [
+            [
+              [x, b.y + 30],
+              [x, b.y + b.height - 20],
+            ],
+          ],
+          { steps: 6 },
+        );
+        await wait(400);
+      }
+      say(
+        'a finger brings the first one into sight',
+        (await list()).first,
+        far.longer > 0 ? `${Math.round(far.longer)} points longer than the panel` : 'all fit',
+      );
+      await page.evaluate(() => ([studio.person.clothes.wardrobe.outfits, studio.set.wear] = window.own));
+    }
     await press('#sheet-shut');
     if (!(await until(() => document.getElementById('sheet').hidden, null, 4000))) say(`${name} can be closed`, false);
   }

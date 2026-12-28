@@ -1,13 +1,14 @@
 // What somebody wears, in a real browser: each outfit is put on over the suit, and stays where it belongs while they walk, sit, jump and fall.
 //
-//   node tests/clothes.js [folder of the site] [folder for pictures] [who]
+//   node tests/clothes.js [folder of the site] [folder for pictures] [who] [which outfits, else all: dress,shirt_skirt]
 const path = require('node:path'),
   { chromium } = require(process.env.PLAYWRIGHT || 'playwright'),
   { ARGS, serve } = require('./server.js');
 
 const site = path.resolve(process.argv[2] || path.join(__dirname, '..', 'site')),
   pictures = process.argv[3],
-  who = process.argv[4] || 'alex';
+  who = process.argv[4] || 'alex',
+  only = process.argv[5]?.split(',');
 
 const SLID = 0.2, // metres, the length of a hand
   DRAWN = 0.03,
@@ -164,9 +165,9 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   };
 
   await page.click('[data-sheet=clothes]');
-  check('there are clothes to choose from', await until(() => document.querySelectorAll('#sheet .choice input').length > 1, null, 60000));
-  const outfits = await page.evaluate(() => studio.person.clothes.outfits),
-    choose = (name) => page.click(`#sheet label:has-text("${name}")`),
+  check('there are clothes to choose from', await until(() => document.querySelectorAll('#sheet .picks input').length > 1, null, 60000));
+  const outfits = (await page.evaluate(() => studio.person.clothes.outfits)).filter(({ id }) => !only || only.includes(id)),
+    choose = (name) => page.getByRole('radio', { name, exact: true }).check(),
     stands = () => reached('standing', () => studio.state === 'standing' && !studio.doing),
     // does something with a thing of the home until it is in the middle of it
     does = async (thing, what) => {

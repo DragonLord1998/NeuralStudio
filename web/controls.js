@@ -29,6 +29,22 @@ export function choice(label, options, value, on) {
   );
 }
 
+// one of many, one below the other: options [{ value, text, group, colour }, ...]. Those of one group stand under its name, and a dot shows the colour;
+// both can be missing
+export function picks(label, options, value, on) {
+  const name = id(),
+    groups = new Map();
+  for (const { value: v, text, group: title = '', colour } of options) {
+    const input = el('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => on(v) }),
+      dot = colour ? el('i') : null;
+    dot?.style.setProperty('--dot', colour);
+    if (!groups.has(title)) groups.set(title, []);
+    groups.get(title).push(el('label', {}, input, el('span', {}, dot, text)));
+  }
+  const rows = [...groups].flatMap(([title, labels]) => (title ? group(title, ...labels) : labels));
+  return el('div', { className: 'picks', role: 'radiogroup', 'aria-label': label }, ...rows);
+}
+
 // colours: [[value, name, css colour], ...]
 export function swatches(label, colours, value, on) {
   const name = id();

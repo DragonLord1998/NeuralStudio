@@ -608,8 +608,10 @@ class Studio {
     if (!this.shown) return;
     const [title, ...inside] = SHEETS[this.shown](this);
     $('sheet-title').textContent = title;
-    $('sheet-inside').replaceChildren(...inside.filter(Boolean));
-    $('sheet-inside').scrollTop = 0;
+    const place = $('sheet-inside');
+    place.replaceChildren(...inside.filter(Boolean));
+    const picked = place.querySelector('.picks :checked')?.parentElement; // may lie far down in a long list
+    place.scrollTop = picked ? picked.offsetTop - place.clientHeight / 2 : 0;
   }
 
   // something behind the open sheet has changed

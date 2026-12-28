@@ -15,10 +15,10 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] With a dress on, the suit gives way to skin, all but bust, hips and seat, which always stay covered
 - [x] The fuller Alex
 - [x] A pillow is shaken in both hands, and a coat comes off its hook to be looked at
+- [x] A list of clothes with groups and colours, made for fingers
 
 ## In progress
 
-- [ ] A list of clothes with groups and colours, made for fingers
 - [ ] A slider for how tight clothes are
 - [ ] Nothing of what always stays covered shows at the armholes of the dress
 - [ ] Furniture, arms, carried things and clothes are passed on to the soft tissue

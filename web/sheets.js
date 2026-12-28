@@ -1,5 +1,5 @@
 // The five sheets. Each function gives what stands in one; `studio` (studio.js) holds everything that can be set, and does it at once.
-import { button, choice, el, group, note, slider, swatches, toggle } from './controls.js';
+import { button, choice, el, group, note, picks, slider, swatches, toggle } from './controls.js';
 
 const EYES = [
   ['#5b7f8c', 'Grey blue'],
@@ -118,9 +118,12 @@ export const SHEETS = {
     return [
       'Clothes',
       person?.clothes
-        ? choice(
+        ? picks(
             'What is worn',
-            [['', 'Suit only'], ...person.clothes.outfits.map((o) => [o.id, o.name])],
+            [
+              { value: '', text: 'Suit only' },
+              ...person.clothes.outfits.map(({ id, name, group, colour }) => ({ value: id, text: name, group, colour })),
+            ],
             person.clothes.has(set.wear) ? set.wear : '',
             (id) => studio.wear(id),
           )
