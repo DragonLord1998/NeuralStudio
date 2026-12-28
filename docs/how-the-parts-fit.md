@@ -20,6 +20,12 @@ Metres, seconds, radians, y up, the common pose and the roles of [formats.md](ht
                                            flesh_worker.js   soft parts and breath under the skin
 ```
 
+## The start
+
+The start (`#start` in `index.html`) is three plain links: `#creator`, `#clothing`, `#flat`. `PLACES` in `web/studio.js` says what each of them needs: its room (a home of NeuralHome; `studio` is the bright empty one), which sheets, and whether somebody finds something to do alone. Only the first one that is chosen opens anything; from then on the room changes and the rest stays loaded. At the start nothing is drawn and the world rests.
+
+`programs.json` can put another address behind the first two. Online it is empty. `python -m neuralstudio --creator ADDRESS --clothing ADDRESS` answers with the addresses that can be reached at that moment, so nothing about them is ever written into a file of the site.
+
 ## Where the parts come from
 
 Nothing of another repo is in this one or in the built site. Each part has an address beside the studio's, online as well as on a computer where the folders lie side by side, and a `browser.json` that says what it offers. `web/parts.js` is the only place that knows about it:

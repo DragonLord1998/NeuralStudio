@@ -70,7 +70,7 @@ async function visit(browser, address, [width, height]) {
       }),
     whole = () => page.evaluate(() => [scrollX, scrollY, visualViewport.scale, document.documentElement.scrollWidth - innerWidth]);
 
-  await page.goto(address);
+  await page.goto(`${address}#flat`);
   if (!(await until(() => document.documentElement.dataset.ready === 'world', null, 120000))) return say('it opens', false, await line());
   await page.evaluate(() => {
     studio.live(false);

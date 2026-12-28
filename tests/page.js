@@ -51,9 +51,53 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
         () => false,
       );
 
+  // ---- the start: three ways to go ----
+  // a visitor of its own, so that the first visit below is one
+  const guest = await browser.newContext({ viewport: { width: 1366, height: 1024 }, hasTouch: true }),
+    front = await guest.newPage(),
+    comes = (f, long = 60000) =>
+      front.waitForFunction(f, null, { timeout: long }).then(
+        () => true,
+        () => false,
+      );
+  listen(front);
+  await front.goto(address);
+  const way = (name) => front.click(`#places a[href="#${name}"]`),
+    is = () =>
+      front.evaluate(() => ({
+        start: getComputedStyle(document.getElementById('start')).display !== 'none',
+        room: studio.home?.plan.name,
+        lives: !studio.out && studio.lives,
+        bar: [...document.querySelectorAll('#bar button')].filter((b) => b.offsetParent).map((b) => b.dataset.sheet).join(' '),
+        sheet: studio.shown || null,
+      }));
+  check('it opens with three ways to go', (await front.locator('#places a:visible').count()) === 3 && !(await front.locator('#bar:visible').count()));
+  check('and loads no home before one is chosen', !sent.files.some((f) => f.startsWith('NeuralHome/home/')));
+  await way('creator');
+  await comes(() => ['picture', 'world'].includes(document.documentElement.dataset.ready));
+  let now = await is();
+  check('the character creator has a room of its own', now.room === 'studio' && !now.lives && now.sheet === 'character' && !/home|clothes/.test(now.bar), JSON.stringify(now));
+  await front.click('#back');
+  now = await is();
+  check('back at the start nothing is drawn', now.start && now.bar === '' && (await front.evaluate(() => studio.out)), JSON.stringify(now));
+  await way('clothing');
+  await comes(() => studio.person?.clothes);
+  now = await is();
+  check('clothing opens the list of clothes, in the same room', now.room === 'studio' && now.sheet === 'clothes' && !now.start, JSON.stringify(now));
+  await front.goBack();
+  check("the browser's own way back works too", (await comes(() => studio.out, 3000)) && (await is()).start);
+  await way('flat');
+  await comes(() => studio.home?.plan.name === 'flat' && studio.world.awake && studio.here === studio.turn);
+  now = await is();
+  check('and the flat has everything', now.room === 'flat' && now.lives && now.bar.split(' ').length === 5 && !now.sheet, JSON.stringify(now));
+  await comes(() => studio.person?.clothes && studio.person.flesh); // what is still on its way would be counted below
+  await guest.close();
+  await wait(500);
+  Object.assign(sent, { bytes: 0, files: [], same: 0 });
+
   // ---- the first visit ----
   let began = Date.now();
-  await page.goto(address);
+  await page.goto(`${address}#flat`);
   await ready('picture', 60000);
   check('the flat and the character are there', true, `${((Date.now() - began) / 1000).toFixed(1)} s`);
   check('meanwhile it says what is happening', /waking up/.test(await line()) || (await page.evaluate(() => studio.world.awake)), await line());
@@ -474,7 +518,7 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   const again = await context.newPage();
   listen(again);
   began = Date.now();
-  await again.goto(address);
+  await again.goto(`${address}#flat`);
   await again.waitForFunction(() => document.documentElement.dataset.ready === 'world', null, { timeout: 90000 });
   check(
     'the second visit loads almost nothing',

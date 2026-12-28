@@ -199,6 +199,7 @@ def build(site, moves, folder):
     node("freeze.mjs", site)
     licences(site / "licences")
     (site / ".nojekyll").write_text("")
+    (site / "programs.json").write_text("{}\n")  # online the studio has its own; python -m neuralstudio can name others
     shutil.rmtree(old, ignore_errors=True)
     site.rename(old)
     return sum(p.stat().st_size for p in old.rglob("*") if p.is_file())

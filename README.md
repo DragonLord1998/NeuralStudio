@@ -10,13 +10,21 @@ It needs WebGPU. Chrome and Edge have it on computers and Android, Safari on a M
 
 ![Sam cooks in the evening; the page is dark with the flat](docs/evening.webp)
 
+It opens with three ways to go, and the button at the top left leads back:
+
+- **Character creator:** Alex, Sam or a file of your own in a bright room; skin, eyes, hair, softness, muscles, breath and sweat.
+- **Clothing:** the same room, with all outfits and how tight they are.
+- **Flat:** they live at home and use everything.
+
+An address can lead straight to one of them: `#creator`, `#clothing`, `#flat`. In the flat:
+
 - Tap a thing and choose what to do with it. Alex walks there, opens the doors on the way, and does it.
 - Tap the floor, and Alex goes there.
 - Take Alex by the hand and lead the way. Drag anywhere else to pull. A quick swipe pushes: a light one makes Alex take a step, a strong one ends on the floor.
 - Drag beside the figure to look round. Two fingers or the wheel come closer; far away the flat becomes a model.
 - "Live here" under Home: left alone, Alex finds something to do.
 
-**Where it stands (28 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/): Alex or Sam lives in the flat, uses it and wears one of six outfits, Sam one of seven. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (28 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, clothing, and the flat, where Alex or Sam lives, uses everything and wears one of nine outfits, Sam one of ten. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Run it on your own computer
 
@@ -32,6 +40,14 @@ Building needs [Node.js](https://nodejs.org) as well. The first start puts the p
 export PYTHONPATH=../NeuralMotion:../NeuralCharacterEngine:../NeuralHome/python
 python -m neuralmotion home alex ../NeuralHome/home/flat.json ../NeuralHome/home/cabin.json build/moves/alex
 ```
+
+**Programs of your own at the start.** If you have an editor for characters or a program for clothes yourself, the start can open it in place of the studio's own:
+
+```
+python -m neuralstudio --creator http://localhost:8770/ --clothing http://localhost:8765/studio/
+```
+
+Each is offered as long as it answers. The addresses stay on this computer; the page online always has the studio's own.
 
 ## What works
 
@@ -85,6 +101,7 @@ As every part is loaded live, the first question when something looks wrong is w
 
 ## Still open
 
+- The character creator changes how somebody looks and feels, not the measures of the body: Alex and Sam have the size they were made with.
 - Tried by us on Linux only: in Chromium with a mouse and simulated fingers, and in Firefox 162, where WebGPU has to be switched on by hand. An iPad and phones have not been tried.
 - In Safari Alex did not load for a visitor: "color target pixel format ... is incompatible with shader output data type". Since NeuralShaders b2f9ea4 has mended that, the same visitor sees Alex.
 - The first visit is a large download. The flat and Alex can be seen before all of it is there.

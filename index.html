@@ -17,6 +17,8 @@
         if (first) setTimeout(() => location.reload(), 1000);
         return first;
       }
+      // #creator, #clothing or #flat: what was chosen at the start, or comes with the address
+      if (location.hash.length > 1) document.documentElement.dataset.place = location.hash.slice(1);
     </script>
     <link rel="modulepreload" href="web/studio.js" />
     <link rel="modulepreload" href="web/parts.js" />
@@ -27,7 +29,7 @@
       id="view"
       tabindex="0"
       role="application"
-      aria-label="The flat. Arrow keys turn the view, plus and minus come closer. Everything that can be done is also listed under Home."
+      aria-label="The room. Arrow keys turn the view, plus and minus come closer. Everything that can be done is also listed under Home."
     ></canvas>
 
     <div id="line" class="busy">
@@ -45,6 +47,37 @@
       </header>
       <div id="sheet-inside"></div>
     </section>
+
+    <main id="start" aria-labelledby="start-title">
+      <h1 id="start-title">NeuralStudio</h1>
+      <div id="places">
+        <a href="#creator">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="9.5" cy="7.5" r="3.5" />
+            <path d="M3 19.5c.5-3.9 3-5.8 6.5-5.8 1.4 0 2.6.3 3.6.9M15 17.5h6M15 21h6M17 16v3M19.5 19.5v3" />
+          </svg>
+          <b>Character creator</b>
+          <span>Skin, eyes, hair and body</span>
+        </a>
+        <a href="#clothing">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 4.5L4 7l1.5 4.2L8 10.3V19.5h8v-9.2l2.5.9L20 7l-5-2.5c-.5 1.4-1.6 2.1-3 2.1s-2.5-.7-3-2.1z" />
+          </svg>
+          <b>Clothing</b>
+          <span>Try on outfits, loose or tight</span>
+        </a>
+        <a href="#flat">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2L12 4.5l8 6.7M6 9.8V19.5h12V9.8M10 19.5v-5h4v5" /></svg>
+          <b>Flat</b>
+          <span>Live at home</span>
+        </a>
+      </div>
+    </main>
+
+    <a id="back" href="#" aria-label="Back to the start">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg>
+      <span>Start</span>
+    </a>
 
     <nav id="bar" aria-label="Studio">
       <button type="button" data-sheet="character" aria-expanded="false" aria-controls="sheet">

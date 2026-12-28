@@ -14,6 +14,12 @@ const $ = (id) => document.getElementById(id),
   PERSON = new URL('./person.js', import.meta.url).href,
   CLOTHES = new URL('./clothes.js', import.meta.url).href,
   FLOOR = ['falling', 'lying', 'getting up'], // somebody is on the floor, or soon
+  // what the start offers: its room, the sheets it needs, the first of them open at once, and whether somebody finds something to do alone
+  PLACES = {
+    creator: { room: 'studio', sheets: ['character', 'body', 'movement'], open: true },
+    clothing: { room: 'studio', sheets: ['clothes', 'character', 'movement'], open: true },
+    flat: { room: null, sheets: ['character', 'body', 'clothes', 'movement', 'home'], lives: true },
+  },
   BODY = { falling: 'Falling', lying: 'Lying on the floor', 'getting up': 'Getting up', led: 'Coming along' };
 
 const times = (soft) => 4 ** (soft - 0.5); // how many times softer
@@ -57,9 +63,15 @@ class Studio {
       if (typeof kept[k] === typeof this.set[k]) this.set[k] = kept[k];
     if (!(this.set.who in NAMES)) this.set.who = 'alex';
     if (!['flat', 'cabin'].includes(this.set.home)) this.set.home = 'flat';
+    this.place = null; // one of PLACES, as soon as one is chosen
     this.doing = null;
     this.moves = null;
     this.hint = false;
+  }
+
+  // the room somebody is in now
+  get where() {
+    return PLACES[this.place].room || this.set.home;
   }
 
   keep() {
@@ -75,8 +87,37 @@ class Studio {
   }
 
   // ---- the start ----
+  // One of the three things to do. The first one also opens everything behind it; later only the room changes. Without a name it is the start again:
+  // nothing is drawn there, and whoever is in the room waits
+  async go(place) {
+    this.out = !(place in PLACES);
+    if (this.shown) this.sheet(this.shown);
+    this.shut();
+    if (this.out) {
+      delete document.documentElement.dataset.place;
+      return this.rest();
+    }
+    const { sheets, open } = PLACES[place],
+      before = this.place && this.where;
+    this.place = document.documentElement.dataset.place = place;
+    for (const b of document.querySelectorAll('#bar button')) {
+      b.hidden = !sheets.includes(b.dataset.sheet);
+      b.style.order = sheets.indexOf(b.dataset.sheet);
+    }
+    if (open && innerWidth > 700) this.sheet(sheets[0]);
+    if (!before) return (this.opening = this.open());
+    this.rest();
+    await this.opening;
+    if (before !== this.where) this.change();
+    else this.world.say({ do: 'live', on: this.lives });
+  }
+
+  get lives() {
+    return !!PLACES[this.place].lives && this.set.live;
+  }
+
   async open() {
-    this.status('Opening the flat', 'busy');
+    this.status(`Opening the ${this.where}`, 'busy');
     this.world = new World({
       start: ({ step }) => (this.waking = step),
       hello: (m) => this.hello(m),
@@ -123,14 +164,14 @@ class Studio {
       requestAnimationFrame(picture);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (this.home && !this.hold) this.draw(dt);
+      if (this.home && !this.hold && !this.out) this.draw(dt);
     };
     requestAnimationFrame(picture); // the home is there before anybody is in it
     await this.begin().catch((e) => {
       if (!this.home) throw e;
       console.error(e);
       this.ready();
-      this.fail(`${this.name} could not be shown: ${e.message}. The ${this.set.home} is open all the same`);
+      this.fail(`${this.name} could not be shown: ${e.message}. The ${this.where} is open all the same`);
     });
   }
 
@@ -138,7 +179,8 @@ class Studio {
   async begin(file = null) {
     const { set, scene } = this,
       turn = (this.turn = (this.turn || 0) + 1),
-      { home, who } = set;
+      { who } = set,
+      home = this.where;
     this.doing = null;
     this.trouble = this.waking = '';
     this.asleep = false;
@@ -197,7 +239,7 @@ class Studio {
 
   // nobody lives on while nobody can see it: in a hidden page, or before the first picture of them
   rest() {
-    this.world.rest(document.hidden || this.here !== this.turn);
+    this.world?.rest(document.hidden || this.out || this.here !== this.turn);
   }
 
   async fetchPerson(who) {
@@ -323,7 +365,7 @@ class Studio {
         return this.refused({ text: e.message });
       }
     } else this.present?.know({ bones: m.bones, roles: m.roles });
-    this.world.say({ do: 'live', on: this.set.live });
+    this.world.say({ do: 'live', on: this.lives });
     this.world.say({ do: 'day', evening: this.set.light === 'evening' });
     if (this.set.breath !== 1) this.world.say({ do: 'breathe', much: this.set.breath });
     this.eye = null; // it may not have heard yet where the visitor is
@@ -337,7 +379,7 @@ class Studio {
   greet() {
     if (this.set.known) return this.status('');
     const tap = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
-    this.status(`${tap} a thing, or take ${this.name} by the hand.`);
+    this.status(this.place === 'flat' ? `${tap} a thing, or take ${this.name} by the hand.` : `Drag beside ${this.name} to look round.`);
     this.hint = true;
   }
 
@@ -687,8 +729,22 @@ addEventListener('drop', (e) => {
 });
 document.addEventListener('visibilitychange', () => studio.world && studio.rest());
 
+// a program of one's own can stand behind one of the ways: { creator: address, clothing: address }, only from python -m neuralstudio
+file(new URL('../programs.json', import.meta.url).href)
+  .then((data) => {
+    const programs = data ? JSON.parse(new TextDecoder().decode(data)) : {};
+    for (const [name, address] of Object.entries(programs)) {
+      const way = document.querySelector(`#places a[href="#${name}"]`);
+      if (way && /^https?:/.test(address)) way.href = address;
+    }
+  })
+  .catch((e) => console.warn('without programs of your own:', e.message));
+
+// the start is made of plain links, so the address says where somebody is, and the way back is the browser's own
+const chosen = () => studio.go(location.hash.slice(1));
+addEventListener('hashchange', chosen);
 export const open = () =>
-  studio.open().catch((e) => {
+  chosen().catch((e) => {
     studio.world?.rest(true);
     throw e;
   });

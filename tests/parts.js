@@ -39,7 +39,7 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
     let opened = 0;
     page.on('domcontentloaded', () => opened++);
     await page.addInitScript(first);
-    await page.goto(address);
+    await page.goto(`${address}#flat`);
     const there = await page.waitForFunction(until, null, { timeout: 100000 }).then(
         () => true,
         () => false,
@@ -77,7 +77,7 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
       again = async () => {
         sent.files = [];
         const page = await context.newPage();
-        await page.goto(address);
+        await page.goto(`${address}#flat`);
         const there = await page.waitForFunction(lives, null, { timeout: 100000 }).then(
           () => true,
           () => false,

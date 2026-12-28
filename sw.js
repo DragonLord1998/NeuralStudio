@@ -28,18 +28,20 @@ async function give(address, e) {
   }
 }
 
-// What the page has loaded before this worker was there. The browser still has it, so nothing is loaded twice.
+// What the page has loaded before this worker was there. The browser still has it, so nothing is loaded twice; but only under the whole address, with the sum
+// behind the question mark. It is kept without it.
 self.addEventListener('message', (e) => {
   if (!Array.isArray(e.data?.keep)) return;
-  const keep = async (address) => {
-    const box = await caches.open(KEPT);
+  const keep = async (whole) => {
+    const address = whole.split('?')[0],
+      box = await caches.open(KEPT);
     if (!ours(address) || (await box.match(address))) return;
-    const r = await fetch(address, { cache: 'force-cache' }).catch(() => null);
+    const r = await fetch(whole, { cache: 'force-cache' }).catch(() => null);
     if (r?.ok) await box.put(address, r).catch(() => {});
   };
   e.waitUntil(
     (async () => {
-      for (const a of new Set(e.data.keep.map((k) => k.split(/[?#]/)[0]))) await keep(a);
+      for (const a of new Set(e.data.keep.map((k) => k.split('#')[0]))) await keep(a);
     })(),
   );
 });

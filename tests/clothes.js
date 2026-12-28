@@ -45,7 +45,7 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   page.on('pageerror', (e) => wrong.push(e.message));
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/instance count of 0/.test(m.text()) && wrong.push(m.text()));
   await page.addInitScript((who) => localStorage.setItem('studio', JSON.stringify({ who, live: false })), who);
-  await page.goto(address);
+  await page.goto(`${address}#flat`);
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'world', null, { timeout: 90000 });
 
   // Of everybody who comes into the picture: has the suit given way, and do they wear something then? Asked after every picture
