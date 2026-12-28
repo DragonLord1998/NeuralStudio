@@ -24,7 +24,8 @@ const files = (folder) =>
       .map((f) => path.join(f.parentPath, f.name)),
   sum = (file) => crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex'),
   theirs = new Map(PARTS.flatMap((p) => files(path.join(BESIDE, p)).map((f) => [sum(f), path.relative(BESIDE, f)]))),
-  copies = files(site).filter((f) => fs.statSync(f).size > 100 && theirs.has(sum(f)));
+  // Pyodide and Python lie in the site itself, so their licences have to as well; the engine has the same texts beside its own way to start them
+  copies = files(site).filter((f) => fs.statSync(f).size > 100 && theirs.has(sum(f)) && !path.relative(site, f).startsWith('licences' + path.sep));
 check('no file of another part lies in the site', !copies.length, copies.map((f) => `${path.relative(site, f)} is ${theirs.get(sum(f))}`).join(', '));
 
 // ---- a part is gone ----
