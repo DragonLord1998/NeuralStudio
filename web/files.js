@@ -12,10 +12,12 @@ async function patiently(get) {
     }
   return get();
 }
-// what the server says to an address, also that there is no such file (404); null if it stays busy (429, 5xx) or does not answer
+// what the server says to an address, also that there is no such file (404); null if it stays busy (429, 5xx) or does not answer.
+// The browser would take a file that it has for ten minutes without asking, and after a change old ones could meet new ones. So it asks whether each is
+// still the same, and loads only what is not. A module cannot be asked for like this
 export const answer = (address, how) =>
   patiently(async () => {
-    const r = await fetch(address, how);
+    const r = await fetch(address, { cache: 'no-cache', ...how });
     if (r.status === 429 || r.status >= 500) throw Error('busy');
     return r;
   }).catch(() => null);

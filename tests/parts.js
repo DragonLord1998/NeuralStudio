@@ -67,6 +67,34 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
     [there, says] = await visit({ [`${part}/`]: null }, lives);
     check(`without ${part} somebody lives there all the same`, there, says);
   }
+  // ---- a part is changed between two visits, which are less than ten minutes apart ----
+  {
+    const file = 'NeuralCharacterEngine/nce/living.py',
+      changed = {},
+      { address, server, sent } = await serve(site, changed),
+      context = await browser.newContext({ serviceWorkers: 'block' }), // with it every file is asked for anew in any case (sw.js)
+      again = async () => {
+        sent.files = [];
+        const page = await context.newPage();
+        await page.goto(address);
+        const there = await page.waitForFunction(lives, null, { timeout: 100000 }).then(
+          () => true,
+          () => false,
+        );
+        await page.close();
+        return [there, sent.files.filter((f) => f.endsWith('.py'))];
+      },
+      [, all] = await again();
+    changed[file] = fs.readFileSync(path.join(BESIDE, file), 'utf8') + '# changed\n';
+    [there, loaded] = await again();
+    check(
+      'Python that was changed since the last visit is new at once, and only that is loaded',
+      there && all.includes(file) && loaded.join() === file,
+      `${all.length} files, then ${loaded.join(' ') || 'none'}`,
+    );
+    await context.close();
+    server.close();
+  }
   // ---- the server is busy ----
   const nothing = () => {},
     twice = [

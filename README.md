@@ -83,7 +83,8 @@ As every part is loaded live, the first question when something looks wrong is w
 
 ## Still open
 
-- Tried on Linux only: in Chromium with a mouse and simulated fingers, and in Firefox 162, where WebGPU has to be switched on by hand. Safari, an iPad and phones have not been tried.
+- Tried by us on Linux only: in Chromium with a mouse and simulated fingers, and in Firefox 162, where WebGPU has to be switched on by hand. An iPad and phones have not been tried.
+- In Safari Alex did not load for a visitor: "color target pixel format ... is incompatible with shader output data type". NeuralShaders has mended that (b2f9ea4), but nobody has confirmed it on a device yet.
 - The first visit is a large download. The flat and Alex can be seen before all of it is there.
 - When Alex is pushed around, a slow processor cannot keep up; then everything goes a little slower instead of jerking.
 - NeuralCloth has three more outfits: T-shirt and trousers, shirt and skirt, hoodie and shorts. They come into the list when they sit right again soon enough after a fall.

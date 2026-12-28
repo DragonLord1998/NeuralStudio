@@ -16,7 +16,7 @@ export function about(part) {
   }));
 }
 async function ask(part) {
-  const r = await answer(at(part, 'browser.json'), { cache: 'no-cache' });
+  const r = await answer(at(part, 'browser.json'));
   if (!r?.ok) throw Error(`${part} cannot be reached`);
   const list = await r.json();
   if (list.interface === KNOWN[part]) return list;
