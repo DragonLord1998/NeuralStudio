@@ -1,6 +1,6 @@
 # Roadmap of NeuralStudio
 
-**Status on 28 December 2026:** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of nine outfits, Sam one of ten.
+**Status on 29 December 2026:** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of nine outfits, Sam one of ten.
 
 This list is brought up to date whenever something of it goes online. "Done" means: tested and online.
 

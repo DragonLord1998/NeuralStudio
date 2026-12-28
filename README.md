@@ -6,6 +6,8 @@ One app that puts the whole Neural series together: a character that lives, brea
 
 It needs WebGPU. Chrome and Edge have it on computers and Android, Safari on a Mac from version 26 on, Firefox on Windows, and on an iPad or iPhone every browser from system version 26 on. In any other browser the page says so.
 
+[![The start page with its three ways, then Alex dances in the flat in a sundress, evening comes, the lamp goes on, and Alex sits down on the sofa](docs/demo.gif)](https://dragonlord1998.github.io/NeuralStudio/)
+
 ![Alex in a dress in the living room by day, beside the open choice of clothes](docs/clothes.webp)
 
 ![Sam cooks in the evening; the page is dark with the flat](docs/evening.webp)
@@ -24,7 +26,7 @@ The first two are pages of their own, with layouts for iPhone and iPad. `#flat` 
 - Drag beside the figure to look round. Two fingers or the wheel come closer; far away the flat becomes a model.
 - "Live here" under Home: left alone, Alex finds something to do.
 
-**Where it stands (28 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of nine outfits, Sam one of ten. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (29 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of nine outfits, Sam one of ten. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Run it on your own computer
 
