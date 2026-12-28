@@ -35,10 +35,10 @@ What is known not to work well yet stands in the [README](README.md).
 
 | Repo | Status |
 | --- | --- |
-| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine/blob/main/Roadmap.md) | works, online. Getting up beside a wall and the ankles are being worked on. |
-| [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion/blob/main/Roadmap.md) | works, online: 120 ready movements, and movements made to measure for a body and a place. |
+| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine/blob/main/Roadmap.md) | works, online. Whoever fell beside a wall now moves away from it while getting up. The ankles are being worked on. |
+| [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion/blob/main/Roadmap.md) | works, online: 128 ready movements, and movements made to measure for a body and a place. |
 | [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth/blob/main/Roadmap.md) | works, online: the dress can be worn in the studio. More outfits are being sewn. |
-| [NeuralHome](https://github.com/DragonLord1998/NeuralHome/blob/main/Roadmap.md) | works, online: a furnished flat and a small cabin. |
+| [NeuralHome](https://github.com/DragonLord1998/NeuralHome/blob/main/Roadmap.md) | works, online: a furnished flat and a small cabin, now with room to sit at the dining table. |
 | [NeuralBody](https://github.com/DragonLord1998/NeuralBody/blob/main/Roadmap.md) | works, online: soft tissue, muscles, breath, heartbeat, blushing and sweat on a web page. |
 | [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders/blob/main/Roadmap.md) | works, online: skin, eyes, lips, nails, hair, sweat, wetness and fabric in WebGPU, now with prints, and with skin instead of the suit under clothes. |
 | [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio/blob/main/Roadmap.md) | works, online: Alex or Sam lives in the flat, uses it and wears a dress. |
