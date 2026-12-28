@@ -2,7 +2,7 @@
 
 One app that puts the whole Neural series together: a character that lives, breathes, dresses and is at home.
 
-**[Open the studio](https://dragonlord1998.github.io/NeuralStudio/)**: it runs in the browser alone. Nothing is installed, and nothing leaves the device. The controls are made for fingers as well as for a mouse; on a real iPad or phone it has not been tried yet.
+**[Open the studio](https://dragonlord1998.github.io/NeuralStudio/)**: it runs in the browser alone. Nothing is installed, and nothing leaves the device. The controls are made for fingers as well as for a mouse; the character creator also runs well on a real iPhone, the flat and a real iPad have not been tried yet.
 
 It needs WebGPU. Chrome and Edge have it on computers and Android, Safari on a Mac from version 26 on, Firefox on Windows, and on an iPad or iPhone every browser from system version 26 on. In any other browser the page says so.
 
@@ -119,7 +119,7 @@ As every part is loaded live, the first question when something looks wrong is w
 ## Still open
 
 - A figure made in the character creator cannot be taken into the cloth designer or the flat yet: there Alex and Sam have the size they were made with.
-- Tried by us on Linux only: in Chromium with a mouse and simulated fingers, and in Firefox 162, where WebGPU has to be switched on by hand. An iPad and phones have not been tried.
+- Tried by us on Linux only: in Chromium with a mouse and simulated fingers, and in Firefox 162, where WebGPU has to be switched on by hand. The character creator has been tried on a real iPhone; the rest, and a real iPad, not yet.
 - In Safari Alex did not load for a visitor: "color target pixel format ... is incompatible with shader output data type". Since NeuralShaders b2f9ea4 has mended that, the same visitor sees Alex.
 - The first visit is a large download. The flat and Alex can be seen before all of it is there.
 - When Alex is pushed around, a slow processor cannot keep up; then everything goes a little slower instead of jerking.
