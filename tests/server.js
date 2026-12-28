@@ -18,8 +18,9 @@ const BESIDE = path.resolve(__dirname, '../..'),
     wasm: 'application/wasm',
   };
 
-// changed: what is different from the files, for a test: { 'NeuralBody/': null } is a part that is gone, a text is given instead of the file
-async function serve(site, changed = {}) {
+// changed: what is different from the files, for a test: { 'NeuralBody/': null } is a part that is gone, a text is given instead of the file.
+// busy: { 'NeuralHome/browser.json': 2 } is a file that the server is too busy for (503) the first two times
+async function serve(site, changed = {}, busy = {}) {
   const sent = { bytes: 0, files: [], same: 0 };
   const server = http.createServer((ask, answer) => {
     const name = decodeURIComponent(ask.url.split('?')[0]).slice(1),
@@ -29,6 +30,7 @@ async function serve(site, changed = {}) {
       other = Object.keys(changed).find((k) => name.startsWith(k));
     if (other ? changed[other] === null : !/^Neural/.test(name) || !file.startsWith(top) || !fs.existsSync(file) || fs.statSync(file).isDirectory())
       return answer.writeHead(404).end();
+    if (busy[name]-- > 0) return answer.writeHead(503).end();
     const kind = KINDS[path.extname(file).slice(1)],
       text = kind && kind !== 'image/webp',
       whole = other ? Buffer.from(changed[other]) : fs.readFileSync(file),

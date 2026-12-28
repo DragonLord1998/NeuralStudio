@@ -1,7 +1,7 @@
 // NeuralStudio: somebody lives here. This file knows what is set and what is happening; the picture is in scene.js, the world in world.js,
 // fingers in touch.js, the sheets in sheets.js.
 import { el, sorry } from './controls.js';
-import { file, need } from './files.js';
+import { file, module, need } from './files.js';
 import { about, at, load } from './parts.js';
 import { Scene } from './scene.js';
 import { SHEETS } from './sheets.js';
@@ -11,6 +11,7 @@ import { World, standing } from './world.js';
 const $ = (id) => document.getElementById(id),
   NAMES = { alex: 'Alex', sam: 'Sam' },
   PUBLIC = /^[a-z]+$/,
+  PERSON = new URL('./person.js', import.meta.url).href,
   FLOOR = ['falling', 'lying', 'getting up'], // somebody is on the floor, or soon
   BODY = { falling: 'Falling', lying: 'Lying on the floor', 'getting up': 'Getting up', led: 'Coming along' };
 
@@ -183,7 +184,7 @@ class Studio {
 
   async fetchPerson(who) {
     if (!PUBLIC.test(who)) throw Error('nobody of that name');
-    import('./person.js').catch(() => {}); // it is needed soon; `show` tells if something is wrong with it
+    module(PERSON).catch(() => {}); // it is needed soon; `show` tells if something is wrong with it
     const [data, about, shape] = await Promise.all([
       need(at('NeuralCharacterEngine', `examples/${who}.glb`)),
       need(at('NeuralCharacterEngine', `examples/${who}.prepared.json`)).then((text) => JSON.parse(new TextDecoder().decode(text))),
@@ -193,7 +194,7 @@ class Studio {
   }
 
   async show(file, about, turn, shape) {
-    const { Person } = await import('./person.js'),
+    const { Person } = await module(PERSON),
       person = await Person.create(this.scene.device, this.scene.options, file, about, shape);
     if (turn !== this.turn) return person.destroy();
     this.person?.destroy();

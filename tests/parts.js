@@ -1,5 +1,5 @@
 // The studio calls the other parts while it runs. Is nothing of theirs in the built site, and what does somebody see when a part cannot be reached,
-// has another interface than this page knows, or when the browser has no WebGPU?
+// has another interface than this page knows, when the server is busy for a moment, or when the browser has no WebGPU?
 //
 //   node tests/parts.js [folder of the site]
 const crypto = require('node:crypto'),
@@ -30,10 +30,13 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
 // ---- a part is gone ----
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, headless: true, args: ARGS });
-  // opens the page with something changed, until this is true in it. first: done in the page before all else. -> what it says, and what it loaded
-  const visit = async (changed, until, first = () => {}) => {
-    const { address, server, sent } = await serve(site, changed),
+  // opens the page with something changed, until this is true in it. first: done in the page before all else. busy: see server.js
+  // -> whether it came true, what the page says, what it loaded, and how often it was opened
+  const visit = async (changed, until, first = () => {}, busy = {}) => {
+    const { address, server, sent } = await serve(site, changed, { ...busy }),
       page = await (await browser.newContext({ viewport: { width: 1180, height: 820 } })).newPage();
+    let opened = 0;
+    page.on('domcontentloaded', () => opened++);
     await page.addInitScript(first);
     await page.goto(address);
     const there = await page.waitForFunction(until, null, { timeout: 60000 }).then(
@@ -45,12 +48,12 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
       );
     await page.context().close();
     server.close();
-    return [there, says.replace(/\s+/g, ' ').trim(), sent.files];
+    return [there, says.replace(/\s+/g, ' ').trim(), sent.files, opened];
   };
   const sorry = () => !document.querySelector('main#sorry').hidden && !document.querySelector('main#sorry button').hidden, // one can try again
     open = () => document.documentElement.dataset.ready === 'home' && document.getElementById('line').className === 'wrong',
     lives = () => document.documentElement.dataset.ready === 'world';
-  let there, says;
+  let there, says, loaded, opened;
   for (const part of ['NeuralHome', 'NeuralShaders']) {
     [there, says] = await visit({ [`${part}/`]: null }, sorry);
     check(`without ${part} there is no picture, and it says so`, there && says.includes(`${part} cannot be reached`), says);
@@ -63,9 +66,39 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
     [there, says] = await visit({ [`${part}/`]: null }, lives);
     check(`without ${part} somebody lives there all the same`, there, says);
   }
+  // ---- the server is busy ----
+  const nothing = () => {},
+    twice = [
+      ...['web/studio.js', 'web/scene.js', 'web/person.js', 'engine/python.zip', 'engine/pyodide/pyodide.mjs', 'engine/mujoco/mujoco.js'].map(
+        (f) => `NeuralStudio/${f}`,
+      ),
+      ...PARTS.slice(0, 5).map((part) => `${part}/browser.json`),
+      ...[
+        'NeuralHome/python/neuralhome/flat.py',
+        'NeuralCharacterEngine/examples/alex.glb',
+        'NeuralShaders/shapes/alex.shape',
+        'NeuralBody/js/flesh.js',
+      ],
+      ...['NeuralHome/src/home.js', 'NeuralHome/src/math.js', 'NeuralShaders/src/index.js', 'NeuralCharacterEngine/js/physics.js'],
+    ];
+  const whole = () => document.documentElement.dataset.ready === 'world' && studio.more; // also the soft parts, which come last
+  [there, says, loaded, opened] = await visit({}, whole, nothing, Object.fromEntries(twice.map((f) => [f, 2])));
+  check(
+    `with ${twice.length} files that come at the third try somebody lives there`,
+    there && opened === 1 && twice.every((f) => loaded.includes(f)),
+    `${says} opened ${opened} times, never came: ${twice.filter((f) => !loaded.includes(f)).join(', ') || 'none'}`,
+  );
+  for (const first of ['style.css', 'web/start.js', 'web/controls.js', 'web/worker.js']) {
+    [there, says, loaded, opened] = await visit({}, lives, nothing, { [`NeuralStudio/${first}`]: 1 });
+    check(`without ${first} at first the page loads itself anew, once`, there && opened === 2, `${says} opened ${opened} times`);
+  }
+  [there, says, loaded, opened] = await visit({}, sorry, nothing, { 'NeuralStudio/web/start.js': 99 });
+  check('and if it never comes it says so', there && opened === 2 && says.includes('could not be opened'), `${says} opened ${opened} times`);
+  [there, says] = await visit({}, open, nothing, { 'NeuralCharacterEngine/examples/alex.glb': 99 });
+  check('without alex.glb the flat is open, and it says so', there && says.includes('alex.glb'), says);
+
   const refused = () => !document.querySelector('main#sorry').hidden,
     gpu = (value) => `Object.defineProperty(Navigator.prototype, 'gpu', { get: () => (${value}) })`;
-  let loaded;
   [there, says, loaded] = await visit({}, refused, { content: gpu('undefined') });
   check(
     'without WebGPU it says which browsers have it, and loads no other part',

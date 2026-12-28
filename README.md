@@ -70,7 +70,7 @@ python -m unittest discover tests       # the world without a browser: uses, fal
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser
 node tests/touch.js                     # one finger and two, on a tablet and a phone
-node tests/parts.js                     # nothing of the other parts is in the site, and what the page says when one of them or WebGPU is missing
+node tests/parts.js                     # nothing of the other parts is in the site, and what the page does when one of them or WebGPU is missing, or the server is busy
 ```
 
 As every part is loaded live, the first question when something looks wrong is which commit of it is there. `python -m neuralstudio.parts` prints that for the folders beside this one, together with the commits the studio was tested with last ([docs/tested-with.txt](docs/tested-with.txt)).

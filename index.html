@@ -10,9 +10,17 @@
     />
     <meta name="theme-color" content="#f3f4f5" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <script>
+      // If one of the first files does not come, nothing is there yet that could ask for it again: then the page loads itself anew, once
+      function anew() {
+        const first = performance.getEntriesByType('navigation')[0]?.type !== 'reload';
+        if (first) setTimeout(() => location.reload(), 1000);
+        return first;
+      }
+    </script>
     <link rel="modulepreload" href="web/studio.js" />
     <link rel="modulepreload" href="web/parts.js" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css" onerror="anew()" />
   </head>
   <body>
     <canvas
@@ -75,9 +83,9 @@
     </div>
 
     <main id="sorry" hidden>
-      <h1></h1>
-      <p></p>
-      <button type="button" hidden>Try again</button>
+      <h1>The studio could not be opened</h1>
+      <p>Check the connection and try again.</p>
+      <button type="button" onclick="location.reload()">Try again</button>
     </main>
     <noscript
       ><main id="sorry">
@@ -85,6 +93,6 @@
         <p>Please allow it for this page and load it again.</p>
       </main></noscript
     >
-    <script type="module" src="web/start.js"></script>
+    <script type="module" src="web/start.js" onerror="anew() || (document.querySelector('main#sorry').hidden = false)"></script>
   </body>
 </html>

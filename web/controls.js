@@ -92,7 +92,6 @@ export function sorry(title, text, again = false) {
   box.querySelector('h1').textContent = title;
   box.querySelector('p').textContent = text;
   box.querySelector('button').hidden = !again;
-  box.querySelector('button').onclick = () => location.reload();
   box.hidden = false;
   for (const id of ['bar', 'line', 'sheet', 'choices']) document.getElementById(id).hidden = true;
 }

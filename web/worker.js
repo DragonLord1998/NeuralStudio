@@ -1,12 +1,13 @@
 // The world beside the page: Python (Pyodide) with the engine, and MuJoCo. It runs in a worker of its own, so the picture never waits for it.
 // In come { t: 'part', part, list }, what another part offers, { t: 'start', name, file, home }, { t: 'say', m }, { t: 'still' } (that world is
 // over) and { t: 'rest', on }. Out go the news of neuralstudio/world.py, and how far the start has come.
-import { file, need, unpacked } from './files.js';
+import { file, module, need, unpacked } from './files.js';
 import { at, expect, handed, load, python as codeOf } from './parts.js';
 
 const RATE = 1000 / 30, // milliseconds between two moments
   LONGEST = 0.05; // seconds; if the device cannot keep up, the world goes slower instead of jumping
-const here = new URL('../', import.meta.url);
+const here = new URL('../', import.meta.url),
+  MUJOCO = new URL('engine/mujoco/mujoco.js', here).href;
 
 let python = null, // functions of neuralstudio/inside.py
   resting = false,
@@ -25,8 +26,8 @@ const early = {
   code: need('engine/python.zip', 'low'),
   parts: theirs(),
   memory: unpacked('engine/pyodide/start.bin.gz', 'low'),
-  library: import('../engine/pyodide/pyodide.mjs'),
-  physics: import('../engine/mujoco/mujoco.js'),
+  library: module(new URL('engine/pyodide/pyodide.mjs', here).href),
+  physics: module(MUJOCO),
   bridge: load('NeuralCharacterEngine', 'physics'),
   wasm: need('engine/pyodide/pyodide.asm.wasm', 'low'), // only so that the browser has it
 };
@@ -38,7 +39,7 @@ async function begin() {
     lap = (name) => (took[name] = Math.round(performance.now() - began));
   tell('start', { step: 'python' });
   const again = (name, get) => early[name].catch(get), // a second try, if the first one found no connection
-    physics = again('physics', () => import('../engine/mujoco/mujoco.js')).then((m) => m.default());
+    physics = again('physics', () => module(MUJOCO)).then((m) => m.default());
   physics.catch(() => {});
   const { loadPyodide } = await early.library,
     memory = await again('memory', () => unpacked('engine/pyodide/start.bin.gz'));

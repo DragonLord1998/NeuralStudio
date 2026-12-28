@@ -1,5 +1,7 @@
 // The six other parts of the series, and where they are: beside this page. That is true online (github.io/NeuralHome/ beside github.io/NeuralStudio/)
 // and on a computer where the folders lie side by side. Nothing of them is copied into the studio; each says in its browser.json what it offers.
+import { answer, module } from './files.js';
+
 const KNOWN = { NeuralCharacterEngine: 1, NeuralHome: 1, NeuralShaders: 1, NeuralBody: 1, NeuralMotion: 1, NeuralCloth: 1 }, // the interface this page was written for
   BASE = new URL('../../', import.meta.url),
   lists = {};
@@ -14,7 +16,7 @@ export function about(part) {
   }));
 }
 async function ask(part) {
-  const r = await fetch(at(part, 'browser.json'), { cache: 'no-cache' }).catch(() => null);
+  const r = await answer(at(part, 'browser.json'), { cache: 'no-cache' });
   if (!r?.ok) throw Error(`${part} cannot be reached`);
   const list = await r.json();
   if (list.interface === KNOWN[part]) return list;
@@ -45,7 +47,9 @@ export const handed = ({ part, list, wrong }) => (list ? coming[part].yes(list) 
 export async function load(part, name) {
   const { modules } = await about(part);
   if (!modules?.[name]) throw Error(`${part} has no module ${name}`);
-  return import(at(part, modules[name]));
+  return module(at(part, modules[name])).catch((e) => {
+    throw Error(`${part}/${modules[name]} could not be loaded`, { cause: e });
+  });
 }
 
 // the Python of a part, as it is now: [[path, bytes], ...]
@@ -54,7 +58,7 @@ export async function python(part) {
     all = Object.entries(packages).flatMap(([name, { at: folder, files }]) => files.map((f) => [`${name}/${f}`, `${folder}/${f}`]));
   return Promise.all(
     all.map(async ([path, file]) => {
-      const r = await fetch(at(part, file)).catch(() => null);
+      const r = await answer(at(part, file));
       if (!r?.ok) throw Error(`${part}/${file} could not be loaded`);
       return [path, new Uint8Array(await r.arrayBuffer())];
     }),

@@ -31,6 +31,7 @@ export class World {
     this.worker.onmessage = ({ data }) => this.hear(data);
     this.worker.onerror = (e) => {
       e.preventDefault?.();
+      if (!e.message && globalThis.anew?.()) return; // its own file did not come
       on.stopped(e.message || 'The browser could not start the part that moves the character.');
     };
   }

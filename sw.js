@@ -19,7 +19,7 @@ async function give(address, e) {
     headers = tag ? { 'If-None-Match': tag } : since ? { 'If-Modified-Since': since } : {};
   try {
     const r = await fetch(address, { headers, cache: 'no-store' });
-    if (r.status === 304) return had;
+    if (had && (r.status === 304 || r.status === 429 || r.status >= 500)) return had; // nothing new, or the server is busy
     if (r.ok) e.waitUntil(box.put(address, r.clone()).catch(() => {})); // no room left: then it is fetched again next time
     return r;
   } catch (why) {
