@@ -1,4 +1,4 @@
-// What somebody wears over the suit: NeuralCloth moves it, NeuralShaders draws it. The suit belongs to the skin and always stays.
+// What somebody wears: NeuralCloth moves it, NeuralShaders draws it. Meanwhile the suit gives way to skin, all but what always stays covered.
 import { load } from './parts.js';
 
 const [{ openWardrobe }, { createFabric }] = await Promise.all([load('NeuralCloth', 'wardrobe'), load('NeuralShaders', 'all')]);
@@ -7,7 +7,14 @@ const WIDE = 1.1; // metres round the middle of the body that the clothes lie in
 export class Clothes {
   // glb: the file that the person was made from; the wardrobe refuses another version of it
   static async open(scene, person, who, glb) {
-    return Object.assign(new Clothes(), { scene, person, fabric: null, wardrobe: await openWardrobe(scene.device, { character: who, glb }) });
+    return Object.assign(new Clothes(), {
+      scene,
+      person,
+      fabric: null,
+      changing: 0,
+      bare: 0, // whether the suit has given way
+      wardrobe: await openWardrobe(scene.device, { character: who, glb }),
+    });
   }
 
   get outfits() {
@@ -27,6 +34,8 @@ export class Clothes {
     const { wardrobe, person, scene } = this;
     while (!person.numbers) await new Promise(requestAnimationFrame); // it has to stand somewhere
     let made = null;
+    if (id) person.drawing.prepareBare?.(); // takes a moment, and nothing of it is drawn yet
+    this.changing++;
     const draw = async ({ home, faces, parts, drawn, wet }) =>
       (made = await createFabric(scene.device, scene.options, { points: home, faces, parts, drawn, wet }));
     try {
@@ -35,6 +44,8 @@ export class Clothes {
     } catch (e) {
       made?.destroy();
       throw e;
+    } finally {
+      this.changing--;
     }
     this.fabric?.destroy();
     this.fabric = made;
@@ -53,6 +64,11 @@ export class Clothes {
     this.wardrobe.step(encoder, this.now, dt);
     device.queue.submit([encoder.finish()]);
     this.fabric?.around(this.person.middle, WIDE);
+    // Asked anew for every picture, so whatever happens to the clothes, the whole suit is there when nobody wears them, or while something else is put on.
+    // Clothes that are only being put right are worn
+    const { worn, clothes, mending } = this.wardrobe,
+      bare = +!!(this.fabric && worn && !this.changing && (mending || !clothes.state.lost));
+    if (bare !== this.bare) this.person.drawing.look({ bare: (this.bare = bare) });
   }
 
   destroy() {

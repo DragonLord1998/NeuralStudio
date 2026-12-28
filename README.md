@@ -45,7 +45,7 @@ python -m neuralmotion home alex ../NeuralHome/home/flat.json ../NeuralHome/home
 - [x] What they use lies in the hand, with the fingers closed round it: a cup, a book that is open while they read, the broom in both hands
 - [x] The shower, the taps and the bath wet skin, hair and suit, a towel dries them, and the bath rises when somebody gets in
 - [x] Muscles tighten under the skin where a movement needs them, as long as the device has time for it; a slider shows more or less of them
-- [x] Clothes over the suit, sewn for Alex and Sam: what NeuralCloth lists for each of them can be put on and taken off, at the moment a dress. It falls and folds on the graphics card, and gets wet. The suit always stays underneath
+- [x] Clothes over the suit, sewn for Alex and Sam: what NeuralCloth lists for each of them can be put on and taken off, at the moment a dress. It falls and folds on the graphics card, and gets wet. While it is on, the suit gives way to skin, all but bust, hips and seat, which always stay covered
 
 ## How it is made
 
@@ -86,7 +86,7 @@ As every part is loaded live, the first question when something looks wrong is w
 ## Still open
 
 - Tried by us on Linux only: in Chromium with a mouse and simulated fingers, and in Firefox 162, where WebGPU has to be switched on by hand. An iPad and phones have not been tried.
-- In Safari Alex did not load for a visitor: "color target pixel format ... is incompatible with shader output data type". NeuralShaders has mended that (b2f9ea4), but nobody has confirmed it on a device yet.
+- In Safari Alex did not load for a visitor: "color target pixel format ... is incompatible with shader output data type". Since NeuralShaders b2f9ea4 has mended that, the same visitor sees Alex.
 - The first visit is a large download. The flat and Alex can be seen before all of it is there.
 - When Alex is pushed around, a slow processor cannot keep up; then everything goes a little slower instead of jerking.
 - NeuralCloth has three more outfits: T-shirt and trousers, shirt and skirt, hoodie and shorts. They come into the list when they sit right again soon enough after a fall.
@@ -94,7 +94,7 @@ As every part is loaded live, the first question when something looks wrong is w
 - After a fall or jumps the dress can hang bunched up until it is put right again. In ten falls on the laptop above it sat right after 1 to 3 seconds, once after 6; in ten on a busy machine once not even after 10. The suit stays where it is.
 - Soft parts do not feel hands, seats or beds yet, they only hang and swing.
 - A hand can still pass through the body or a thing in some movements.
-- The suit is part of the characters and always stays on.
+- The suit is part of the characters. It gives way while clothes are on, and nothing takes it off without them. A dark strip of what always stays covered can show at the armholes of the dress, with Alex while walking and sitting, with Sam also while standing.
 
 ## The Neural series
 

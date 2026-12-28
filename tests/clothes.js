@@ -47,6 +47,36 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await page.goto(address);
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'world', null, { timeout: 90000 });
 
+  // Of everybody who comes into the picture: has the suit given way, and do they wear something then? Asked after every picture
+  await page.evaluate(() => {
+    const { scene } = studio,
+      draw = scene.draw,
+      note = (person) => {
+        const look = person?.drawing.look;
+        if (!look) return;
+        person.bare = person.turns = 0; // turns: how often it has gone or come back
+        person.drawing.look = (given) => {
+          if (given?.bare !== undefined) ((person.bare = given.bare), person.turns++);
+          return look(given);
+        };
+      };
+    let who = scene.person;
+    note(who);
+    Object.defineProperty(scene, 'person', { get: () => who, set: (person) => note((who = person)) });
+    window.seen = { bare: 0, wrongly: [] }; // pictures
+    scene.draw = function (dt) {
+      draw.call(this, dt);
+      if (!who?.bare) return;
+      const { fabric, wardrobe } = who.clothes || {};
+      seen.bare++;
+      if (!fabric || !wardrobe.worn || (wardrobe.clothes.state.lost && !wardrobe.mending)) seen.wrongly.push(studio.state);
+    };
+  });
+  const covered = async (when) => {
+    const bare = await page.evaluate(() => studio.person.bare);
+    check(`${when}: the whole suit is drawn`, bare === 0, `bare ${bare}`);
+  };
+
   // pictures a second for some seconds, and at how much of its size
   const pace = (seconds) =>
     page.evaluate(
@@ -149,17 +179,22 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
       await stands();
     };
 
+  await covered('before anything is put on');
+
   // ---- every outfit, wherever they go ----
   for (const { id, name } of outfits) {
     if (await page.evaluate(() => studio.shown !== 'clothes')) await page.click('[data-sheet=clothes]');
     const before = await pace(3),
       began = Date.now();
     await choose(name);
+    await covered(`${name}, while it is put on`);
     const on = await until((id) => studio.person.clothes.wardrobe.worn === id && studio.person.clothes.fabric, id, 60000);
     check(`${name}: put on`, on, `${((Date.now() - began) / 1000).toFixed(1)} s`);
     if (!on) continue;
     await wait(1500);
     await fits(name, true);
+    check(`${name}: the suit gives way`, await until(() => studio.person.bare === 1, null, 5000));
+    const turns = await page.evaluate(() => studio.person.turns);
     await face(id);
     const after = await pace(3);
     check(
@@ -189,6 +224,8 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     await look(`${id}-bed`);
     await stops();
     await settles(`${name}, out of bed`);
+    const { bare, more } = await page.evaluate((turns) => ({ bare: studio.person.bare, more: studio.person.turns - turns }), turns);
+    check(`${name}, jumping, sitting, falling and lying down: the suit never comes back`, bare === 1 && !more, `${more} times`);
     await page.evaluate(() => studio.world.say({ do: 'walk', at: [1.2, 0.6] })); // where there is room for the next one
     await until(() => Math.hypot(studio.person.joint('hips')[0] - 1.2, studio.person.joint('hips')[2] - 0.6) < 0.3);
     await stands();
@@ -241,8 +278,34 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   await page.click('[data-sheet=clothes]');
   await page.click('#sheet label:has-text("Suit only")');
   check('down to the suit, and no further', await until(() => !studio.person.clothes.fabric && !studio.person.clothes.wardrobe.worn));
+  await wait(500);
+  await covered('with the suit only');
   await look('suit');
   check('nothing went wrong meanwhile', !wrong.length, wrong.slice(0, 5).join(' | '));
+
+  // ---- something that cannot be put on ----
+  for (const worn of ['', last]) {
+    await page.evaluate((id) => studio.wear(id), worn);
+    await page.evaluate(async () => {
+      const { wardrobe } = studio.person.clothes,
+        { wear } = wardrobe;
+      wardrobe.wear = async () => {
+        throw Error('a test');
+      };
+      await studio.wear(wardrobe.outfits[0].id);
+      wardrobe.wear = wear;
+    });
+    await wait(500);
+    if (worn)
+      check('after an error the old outfit is still on', await until((id) => studio.set.wear === id && studio.person.bare === 1, worn, 20000));
+    else await covered('after an error with nothing on');
+  }
+  const seen = await page.evaluate(() => window.seen);
+  check(
+    'in no picture the suit had given way without clothes',
+    seen.bare > 0 && !seen.wrongly.length,
+    `${seen.bare} pictures, ${seen.wrongly.length} wrong ${[...new Set(seen.wrongly)].join(' ')}`,
+  );
   await browser.close();
   server.close();
   process.exit(bad ? 1 : 0);

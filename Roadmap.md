@@ -12,11 +12,12 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Clothes over the suit: the dress
 - [x] Old files no longer meet new ones after an update
 - [x] Alex appears in Safari (seen by a visitor on 28 December 2026)
+- [x] With a dress on, the suit gives way to skin, all but bust, hips and seat, which always stay covered
 
 ## In progress
 
-- [ ] With a dress on, the suit gives way to real skin (built, being tested with Alex and Sam)
 - [ ] A list of clothes with groups and colours, made for fingers
+- [ ] Nothing of what always stays covered shows at the armholes of the dress
 - [ ] Furniture, arms, carried things and clothes are passed on to the soft tissue
 
 ## Next

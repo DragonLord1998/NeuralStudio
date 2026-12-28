@@ -38,6 +38,7 @@ class Studio {
       iris: '#5b7f8c',
       hair: '',
       wear: '', // an outfit over the suit
+      underwear: null, // { colour, grow } as `look` of NeuralShaders takes it, for what stays covered under an outfit; null: the fabric of the suit
       tone: null,
       blood: 0,
       sweat: 0,
@@ -215,7 +216,7 @@ class Studio {
     this.here = turn;
     this.scene.furnish();
     const { set } = this;
-    person.drawing.look({ iris: set.iris, tone: set.tone, hair: set.hair });
+    person.drawing.look({ iris: set.iris, tone: set.tone, hair: set.hair, underwear: set.underwear });
     this.feel({});
     if (set.who === 'own') return;
     this.soften(person, set.who);
@@ -264,7 +265,7 @@ class Studio {
     }
   }
 
-  // id of an outfit, or '' for the suit alone, which stays underneath in any case
+  // id of an outfit, or '' for the suit alone
   async wear(id) {
     const { person, name } = this,
       { clothes } = person;

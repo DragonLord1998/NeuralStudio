@@ -119,7 +119,7 @@ export const SHEETS = {
       'Clothes',
       person?.clothes
         ? choice(
-            'Worn over the suit',
+            'What is worn',
             [['', 'Suit only'], ...person.clothes.outfits.map((o) => [o.id, o.name])],
             person.clothes.has(set.wear) ? set.wear : '',
             (id) => studio.wear(id),
@@ -129,7 +129,7 @@ export const SHEETS = {
               ? 'Clothes are sewn for one body. There are some for Alex and Sam.'
               : 'The clothes are not here yet. If they do not come, load the page again.',
           ),
-      note('The suit is part of the character and always stays on.'),
+      note('With clothes on, the suit gives way to skin. Bust, hips and seat always stay covered.'),
     ];
   },
 
