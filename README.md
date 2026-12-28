@@ -45,7 +45,7 @@ python -m neuralmotion home alex ../NeuralHome/home/flat.json ../NeuralHome/home
 - [x] What they use lies in the hand, with the fingers closed round it: a cup, a book that is open while they read, the broom in both hands
 - [x] The shower, the taps and the bath wet skin, hair and suit, a towel dries them, and the bath rises when somebody gets in
 - [x] Muscles tighten under the skin where a movement needs them, as long as the device has time for it; a slider shows more or less of them
-- [x] Clothes over the suit, sewn for Alex and Sam: what NeuralCloth lists for each of them can be put on and taken off, at the moment a dress. It falls and folds on the graphics card, and gets wet. While it is on, the suit gives way to skin, all but bust, hips and seat, which always stay covered
+- [x] Clothes over the suit, sewn for Alex and Sam: what NeuralCloth lists for each of them can be put on and taken off, at the moment a dress. It falls and folds on the graphics card, and gets wet. While it is on, the suit gives way to skin, all but bust, hips and seat, which always stay covered. A slider makes it tighter or looser
 
 ## How it is made
 
@@ -95,6 +95,7 @@ As every part is loaded live, the first question when something looks wrong is w
 - Soft parts do not feel hands, seats or beds yet, they only hang and swing.
 - A hand can still pass through the body or a thing in some movements.
 - The suit is part of the characters. It gives way while clothes are on, and nothing takes it off without them. A dark strip of what always stays covered can show at the armholes of the dress, with Alex while walking and sitting, with Sam also while standing.
+- At 15 % looser, the loosest there is, the hem of the dress curls inwards while somebody stands, clearly on Alex and a little on Sam.
 
 ## The Neural series
 

@@ -16,11 +16,12 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] The fuller Alex
 - [x] A pillow is shaken in both hands, and a coat comes off its hook to be looked at
 - [x] A list of clothes with groups and colours, made for fingers
+- [x] A slider for how tight clothes are
 
 ## In progress
 
-- [ ] A slider for how tight clothes are
 - [ ] Nothing of what always stays covered shows at the armholes of the dress
+- [ ] The hem of the dress hangs straight at 15 % looser too, where it now curls inwards
 - [ ] Furniture, arms, carried things and clothes are passed on to the soft tissue
 
 ## Next

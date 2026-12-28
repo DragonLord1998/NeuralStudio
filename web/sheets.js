@@ -133,6 +133,22 @@ export const SHEETS = {
               : 'The clothes are not here yet. If they do not come, load the page again.',
           ),
       note('With clothes on, the suit gives way to skin. Bust, hips and seat always stay covered.'),
+      person?.clothes?.fabric &&
+        el(
+          'div',
+          { className: 'stays' },
+          slider(
+            'Tightness',
+            {
+              ...person.clothes.limits,
+              step: 1,
+              value: person.clothes.tight,
+              text: (v) => (v ? `${Math.abs(v)} % ${v > 0 ? 'tighter' : 'looser'}` : 'As cut'),
+              home: 0,
+            },
+            (v) => (person.clothes.tight = v),
+          ),
+        ),
     ];
   },
 

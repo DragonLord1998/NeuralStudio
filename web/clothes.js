@@ -13,6 +13,8 @@ export class Clothes {
       fabric: null,
       changing: 0,
       bare: 0, // whether the suit has given way
+      tightness: {}, // percent, for each outfit that somebody has changed; above 0 tighter than it was cut, below 0 looser
+      drawn: 0, // the same, as what is worn has it now
       wardrobe: await openWardrobe(scene.device, { character: who, glb }),
     });
   }
@@ -27,6 +29,20 @@ export class Clothes {
 
   get now() {
     return { bones: this.person.numbers.subarray(0, 12 * this.person.count), offset: this.person.by || null };
+  }
+
+  // how loose and how tight what is worn may be
+  get limits() {
+    const { loosest: min = -15, tightest: max = 30 } = this.outfits.find((o) => o.id === this.wardrobe.worn); // without them until NeuralCloth has both
+    return { min, max };
+  }
+
+  get tight() {
+    return this.tightness[this.wardrobe.worn] || 0;
+  }
+
+  set tight(percent) {
+    this.tightness[this.wardrobe.worn] = percent;
   }
 
   // id of an outfit, or '' for the suit alone. What is worn stays on until the new one lies on the body. -> whether it has been put on
@@ -50,6 +66,7 @@ export class Clothes {
     this.fabric?.destroy();
     this.fabric = made;
     person.drawing.dents(wardrobe.dents);
+    this.drawn = 0;
     return true;
   }
 
@@ -61,6 +78,7 @@ export class Clothes {
   step(dt) {
     const { device } = this.scene,
       encoder = device.createCommandEncoder();
+    if (this.fabric && this.tight !== this.drawn) this.wardrobe.tighten((this.drawn = this.tight)); // once for a picture, however fast a finger moves
     this.wardrobe.step(encoder, this.now, dt);
     device.queue.submit([encoder.finish()]);
     this.fabric?.around(this.person.middle, WIDE);

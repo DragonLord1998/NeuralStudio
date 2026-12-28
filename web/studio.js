@@ -273,7 +273,9 @@ class Studio {
     this.keep();
     if (id) this.status(`${name} is getting changed`, 'busy');
     try {
-      if (await clothes.wear(id)) this.status('');
+      if (!(await clothes.wear(id))) return;
+      this.status('');
+      if (this.shown === 'clothes') this.refresh();
     } catch (e) {
       if (this.person !== person) return; // somebody else has come meanwhile
       console.error(e);
@@ -618,9 +620,11 @@ class Studio {
   refresh() {
     if (!this.shown) return;
     const inside = $('sheet-inside'),
-      at = inside.scrollTop;
+      at = inside.scrollTop,
+      held = document.activeElement.closest('.picks');
     this.fill();
     inside.scrollTop = at;
+    if (held) inside.querySelector('.picks :checked')?.focus({ preventScroll: true });
   }
 
   mark() {

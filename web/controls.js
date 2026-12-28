@@ -64,27 +64,28 @@ export function swatches(label, colours, value, on) {
   );
 }
 
-export function slider(label, { min = 0, max = 1, step = 0.01, value, text = (v) => `${Math.round(v * 100)} %` }, on) {
+// home: where a tap on the value brings it back to
+export function slider(label, { min = 0, max = 1, step = 0.01, value, text = (v) => `${Math.round(v * 100)} %`, home }, on) {
   const own = id(),
-    shown = el('output', { textContent: text(value) }),
+    shown = home === undefined ? el('output') : button('', () => ((input.value = home), tell()), { title: `Back to: ${text(home)}` }),
     input = el('input', { type: 'range', id: own, min, max, step, value }),
-    fill = () => input.style.setProperty('--at', (input.value - min) / (max - min));
-  input.setAttribute('aria-valuetext', text(value));
-  input.addEventListener('input', () => {
-    const v = Number(input.value);
-    shown.textContent = text(v);
-    input.setAttribute('aria-valuetext', text(v));
-    fill();
-    on(v);
-  });
-  fill();
+    show = (v) => {
+      shown.textContent = text(v);
+      input.setAttribute('aria-valuetext', text(v));
+      input.style.setProperty('--at', (v - min) / (max - min));
+    },
+    tell = () => {
+      show(Number(input.value));
+      on(Number(input.value));
+    };
+  input.addEventListener('input', () => tell());
+  show(value);
   const row = el('div', { className: 'field slider' }, el('label', { htmlFor: own, className: 'label', textContent: label }), shown, input);
   row.put = (v) => {
     // from outside, while nobody holds it
     if (document.activeElement === input && input.matches(':active')) return;
     input.value = v;
-    shown.textContent = text(v);
-    fill();
+    show(v);
   };
   return row;
 }

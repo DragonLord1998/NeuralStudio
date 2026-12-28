@@ -196,6 +196,45 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     await fits(name, true);
     check(`${name}: the suit gives way`, await until(() => studio.person.bare === 1, null, 5000));
     const turns = await page.evaluate(() => studio.person.turns);
+    // ---- tight and loose ----
+    const tightness = page.getByRole('slider', { name: 'Tightness' }),
+      word = page.locator('#sheet .slider button'),
+      girth = {};
+    for (const [end, how] of [
+      ['max', 'tighter'],
+      ['min', 'looser'],
+      [null, 'As cut'],
+    ]) {
+      if (end) await tightness.fill(await tightness.getAttribute(end));
+      else await word.click();
+      const said = await word.textContent();
+      await wait(1500);
+      girth[how] = await page.evaluate(async () => {
+        // the mean way from the axis of the body to the fabric, between hips and chest
+        const { person } = studio,
+          d = new Float32Array((await person.clothes.wardrobe.clothes.shown()).buffer),
+          [low, high] = ['hips', 'chest'].map((role) => person.joint(role)),
+          round = [];
+        for (let k = 0; k < d.length; k += 6) {
+          const t = (d[k + 1] - low[1]) / (high[1] - low[1]);
+          if (t > 0 && t < 1) round.push(Math.hypot(d[k] - low[0] - t * (high[0] - low[0]), d[k + 2] - low[2] - t * (high[2] - low[2])));
+        }
+        return (1000 * round.reduce((a, b) => a + b)) / round.length;
+      });
+      await look(`${id}-${how.replace(' ', '-').toLowerCase()}`);
+      check(
+        `${name}, ${how}: the slider says so, and it is still on`,
+        said.includes(how) && (await page.evaluate(() => studio.person.bare)) === 1,
+        said,
+      );
+    }
+    check(
+      `${name}: tight lies closer than loose`,
+      girth.tighter < girth['As cut'] && girth['As cut'] < girth.looser,
+      Object.entries(girth)
+        .map(([how, mm]) => `${how} ${mm.toFixed(0)} mm`)
+        .join(', '),
+    );
     await face(id);
     const after = await pace(3);
     check(
