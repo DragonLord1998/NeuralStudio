@@ -1,9 +1,11 @@
 // The page's side of the world: starts the worker, passes messages, and shows the bones between two moments, so that thirty moments a
 // second look smooth at sixty pictures.
+import { WAITS } from './files.js';
 import { handTo } from './parts.js';
 
 const LATE = 1.3 / 30; // seconds that the picture is behind the world: a little more than one moment
 const NUMBERS = 12; // for each bone
+const PATIENCE = 60000; // milliseconds without a word or a file, until nobody waits for the world any more
 
 // bones x 12 of somebody in the middle of a room, facing +z -> the same at a place: [x, z, angle], as the start of a plan
 export function standing(pose, [x, z, angle]) {
@@ -23,22 +25,40 @@ export function standing(pose, [x, z, angle]) {
 }
 
 export class World {
-  // on: { start(step), hello(m), news(m), moment(pose), refused(text), stopped(text), cost(ms), timing(took) }
+  // on: { start(step), hello(m), news(m), moment(pose), refused(text), stopped(text), silent(), cost(ms), timing(took) }
   constructor(on) {
     Object.assign(this, { on, awake: false, poses: [], shown: null, waiting: [], turn: 0, holds: null });
-    this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-    handTo(this.worker, ['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody', 'NeuralMotion']);
-    this.worker.onmessage = ({ data }) => this.hear(data);
-    this.worker.onerror = (e) => {
-      e.preventDefault?.();
-      if (!e.message && globalThis.anew?.()) return; // its own file did not come
-      on.stopped(e.message || 'The browser could not start the part that moves the character.');
+    this.begin();
+  }
+
+  // If the file of the worker does not come, or one that it needs, it dies before its first word. Then another one is started a little later
+  begin([wait, ...more] = WAITS) {
+    const worker = (this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }));
+    let there = false;
+    handTo(worker, ['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody', 'NeuralMotion']);
+    worker.onmessage = ({ data }) => {
+      there = true;
+      this.hear(data);
     };
+    worker.onerror = (e) => {
+      e.preventDefault?.();
+      if (there || e.message || !wait) this.hear({ t: 'stopped', text: e.message || 'web/worker.js could not be loaded' });
+      else setTimeout(() => this.begin(more), wait);
+    };
+    if (this.resting) this.rest(true);
+    if (this.wish) worker.postMessage(this.wish);
+  }
+
+  // Nothing waits for ever
+  listen() {
+    clearTimeout(this.patience);
+    if (this.wish && !this.awake) this.patience = setTimeout(() => this.on.silent(), PATIENCE);
   }
 
   // somebody else, or another home: what the world still says about the old one does not count
   clear() {
-    this.awake = this.meant = false;
+    this.awake = false;
+    this.wish = null;
     this.poses = [];
     this.shown = null;
     this.waiting = [];
@@ -46,8 +66,9 @@ export class World {
   }
 
   start({ name, file = null, home }) {
-    this.meant = true;
-    this.worker.postMessage({ t: 'start', name, file, home });
+    this.wish = { t: 'start', name, file, home };
+    this.worker.postMessage(this.wish);
+    this.listen();
   }
 
   // what somebody did. Before the world is there the last wish is kept
@@ -58,12 +79,15 @@ export class World {
   }
 
   rest(on) {
+    this.resting = on;
     this.worker.postMessage({ t: 'rest', on });
   }
 
   hear(m) {
+    if (m.t === 'refused' || m.t === 'stopped') clearTimeout(this.patience);
+    else this.listen();
     if (m.t !== 'news') return this.on[m.t]?.(m);
-    if (!this.meant) return;
+    if (!this.wish) return;
     for (const n of m.news) {
       if (n.t === 'pose') {
         this.poses.push({

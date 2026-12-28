@@ -91,9 +91,13 @@ class Studio {
       },
       refused: (m) => this.refused(m),
       stopped: (m) => {
-        console.error(m.whole || m.text || m);
-        this.status(`${this.name} cannot move any more. Load the page again.`, 'wrong');
+        console.error(m.whole || m.text);
+        this.fail(this.world.awake ? `${this.name} cannot move any more` : `${this.name} could not wake up: ${m.text}`);
       },
+      silent: () =>
+        this.fail(
+          `${this.name} is still not awake: ${this.waking === 'character' ? 'this device needs long for it' : 'a file has not come for a minute'}`,
+        ),
       cost: ({ ms }) => (this.cost = ms),
       timing: ({ took, files }) => (Object.assign((this.took ||= {}), took), (this.files ||= files)),
       there: () => {},
@@ -119,7 +123,7 @@ class Studio {
       if (!this.home) throw e;
       console.error(e);
       this.ready();
-      this.status(`${this.name} could not be shown: ${e.message}. The ${this.set.home} is open all the same.`, 'wrong');
+      this.fail(`${this.name} could not be shown: ${e.message}. The ${this.set.home} is open all the same`);
     });
   }
 
@@ -129,6 +133,7 @@ class Studio {
       turn = (this.turn = (this.turn || 0) + 1),
       { home, who } = set;
     this.doing = null;
+    this.trouble = this.waking = '';
     this.asleep = false;
     this.moves = null;
     this.stand = null;
@@ -165,7 +170,8 @@ class Studio {
         this.stand = standing(about.pose, this.home.plan.start);
       }
     } else this.file = file;
-    if (!this.world.awake) this.status(`${this.name} is waking up. Look around meanwhile.`, 'busy');
+    if (this.trouble) this.fail(this.trouble);
+    else if (!this.world.awake) this.status(`${this.name} is waking up. Look around meanwhile.`, 'busy');
     else if (!this.doing) this.greet();
     this.refresh();
     this.ready();
@@ -255,6 +261,7 @@ class Studio {
   }
 
   async hello(m) {
+    this.trouble = '';
     this.moves = m.moves;
     this.missing = new Set(m.missing.map(([thing, what]) => `${thing} ${what}`)); // uses without a movement
     const { file, turn } = this;
@@ -292,12 +299,18 @@ class Studio {
   }
 
   refused({ text }) {
-    if (this.set.who !== 'own') return this.status(`${this.name} could not wake up: ${text}. Load the page again.`, 'wrong');
+    if (this.set.who !== 'own') return this.fail(`${this.name} could not wake up: ${text}`);
     this.status(`This file cannot be used: ${text}`, 'wrong');
     this.set.own = null;
     this.set.who = 'alex';
     this.file = null;
     setTimeout(() => this.change(), 3500);
+  }
+
+  // Somebody cannot be there, or not move: that stays in the line, also if the home is ready only after it
+  fail(text) {
+    this.trouble = text;
+    this.status(`${text}.`, 'wrong', 0, 'Try again');
   }
 
   // ---- a picture ----
@@ -369,20 +382,21 @@ class Studio {
     if (body) return this.status(body, '', 0, false);
     if (!d) return this.told ? this.status('') : null; // a hint that is there stays
     const thing = this.nameOf(d.thing).toLowerCase();
-    if (d.phase === 'play') return this.status(this.moves?.find((m) => m.name === d.name)?.label || d.name, '', 0, true);
-    if (d.phase === 'go') return this.status(thing ? `On the way to the ${thing}` : 'On the way', '', 0, true);
+    if (d.phase === 'play') return this.status(this.moves?.find((m) => m.name === d.name)?.label || d.name, '', 0, 'Stop');
+    if (d.phase === 'go') return this.status(thing ? `On the way to the ${thing}` : 'On the way', '', 0, 'Stop');
     if (d.phase === 'out') return this.status(d.label, '', 0, false);
-    return this.status(d.label, '', 0, true);
+    return this.status(d.label, '', 0, 'Stop');
   }
 
   // kind: '', 'busy' or 'wrong'; stop: with a button to end it; seconds: after that it goes away by itself
-  status(text, kind = '', seconds = 0, stop = false) {
+  status(text, kind = '', seconds = 0, button = '') {
     clearTimeout(this.quiet);
     this.hint = false;
     $('line').hidden = !text;
     $('line').className = kind;
     if ($('line-text').textContent !== text) $('line-text').textContent = text;
-    $('line-stop').hidden = !stop;
+    $('line-stop').hidden = !button;
+    $('line-stop').textContent = button;
     if (seconds) this.quiet = setTimeout(() => this.status(''), seconds * 1000);
   }
 
@@ -603,7 +617,7 @@ $('sheet-shut').onclick = () => {
   studio.sheet(studio.shown);
   from?.focus();
 };
-$('line-stop').onclick = () => studio.world.say({ do: 'stop' });
+$('line-stop').onclick = () => (studio.trouble ? location.reload() : studio.world.say({ do: 'stop' }));
 addEventListener('keydown', () => (document.documentElement.dataset.keys = ''), true);
 addEventListener('pointerdown', () => delete document.documentElement.dataset.keys, true);
 addEventListener('keydown', (e) => {

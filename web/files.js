@@ -2,7 +2,7 @@
 const here = new URL('../', import.meta.url);
 
 // Whoever is busy is asked again, three times at most
-const WAITS = [500, 1500, 4000]; // milliseconds
+export const WAITS = [500, 1500, 4000]; // milliseconds
 async function patiently(get) {
   for (const ms of WAITS)
     try {

@@ -39,7 +39,7 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
     page.on('domcontentloaded', () => opened++);
     await page.addInitScript(first);
     await page.goto(address);
-    const there = await page.waitForFunction(until, null, { timeout: 60000 }).then(
+    const there = await page.waitForFunction(until, null, { timeout: 100000 }).then(
         () => true,
         () => false,
       ),
@@ -52,6 +52,7 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
   };
   const sorry = () => !document.querySelector('main#sorry').hidden && !document.querySelector('main#sorry button').hidden, // one can try again
     open = () => document.documentElement.dataset.ready === 'home' && document.getElementById('line').className === 'wrong',
+    asleep = () => /not wake up|not awake/.test(document.querySelector('#line.wrong')?.innerText) && !document.getElementById('line-stop').hidden,
     lives = () => document.documentElement.dataset.ready === 'world';
   let there, says, loaded, opened;
   for (const part of ['NeuralHome', 'NeuralShaders']) {
@@ -88,12 +89,22 @@ check('no file of another part lies in the site', !copies.length, copies.map((f)
     there && opened === 1 && twice.every((f) => loaded.includes(f)),
     `${says} opened ${opened} times, never came: ${twice.filter((f) => !loaded.includes(f)).join(', ') || 'none'}`,
   );
-  for (const first of ['style.css', 'web/start.js', 'web/controls.js', 'web/worker.js']) {
+  for (const first of ['style.css', 'web/start.js', 'web/controls.js']) {
     [there, says, loaded, opened] = await visit({}, lives, nothing, { [`NeuralStudio/${first}`]: 1 });
     check(`without ${first} at first the page loads itself anew, once`, there && opened === 2, `${says} opened ${opened} times`);
   }
+  const worker = 'NeuralStudio/web/worker.js',
+    once = ['NeuralStudio/style.css', 'NeuralStudio/web/start.js', worker, 'NeuralBody/js/flesh_worker.js'];
+  [there, says, loaded, opened] = await visit({}, lives, nothing, { [worker]: 3 });
+  check('a worker that comes at the fourth try only is started again, without a new page', there && opened === 1, `${says} opened ${opened} times`);
+  [there, says, loaded, opened] = await visit({}, whole, nothing, Object.fromEntries(once.map((f) => [f, 1])));
+  check('also after the page had to load itself anew, and the soft parts come too', there && opened === 2, `${says} opened ${opened} times`);
+  [there, says] = await visit({}, asleep, nothing, { [worker]: 99 });
+  check('if it never comes the line says so, and one can try again', there && says.includes('worker.js'), says);
+  [there, says] = await visit({}, asleep, nothing, { 'NeuralStudio/engine/python.zip': Infinity });
+  check('and the same if a file is never answered', there && says.includes('for a minute'), says);
   [there, says, loaded, opened] = await visit({}, sorry, nothing, { 'NeuralStudio/web/start.js': 99 });
-  check('and if it never comes it says so', there && opened === 2 && says.includes('could not be opened'), `${says} opened ${opened} times`);
+  check('if start.js never comes it says so', there && opened === 2 && says.includes('could not be opened'), `${says} opened ${opened} times`);
   [there, says] = await visit({}, open, nothing, { 'NeuralCharacterEngine/examples/alex.glb': 99 });
   check('without alex.glb the flat is open, and it says so', there && says.includes('alex.glb'), says);
 

@@ -171,3 +171,4 @@ onmessage = async ({ data: m }) => {
   }
 };
 tell('there');
+new PerformanceObserver(() => tell('there')).observe({ type: 'resource' }); // whenever a file has come: whoever waits hears that it goes on

@@ -19,7 +19,7 @@ const BESIDE = path.resolve(__dirname, '../..'),
   };
 
 // changed: what is different from the files, for a test: { 'NeuralBody/': null } is a part that is gone, a text is given instead of the file.
-// busy: { 'NeuralHome/browser.json': 2 } is a file that the server is too busy for (503) the first two times
+// busy: { 'NeuralHome/browser.json': 2 } is a file that the server is too busy for (503) the first two times, with Infinity it never answers
 async function serve(site, changed = {}, busy = {}) {
   const sent = { bytes: 0, files: [], same: 0 };
   const server = http.createServer((ask, answer) => {
@@ -30,6 +30,7 @@ async function serve(site, changed = {}, busy = {}) {
       other = Object.keys(changed).find((k) => name.startsWith(k));
     if (other ? changed[other] === null : !/^Neural/.test(name) || !file.startsWith(top) || !fs.existsSync(file) || fs.statSync(file).isDirectory())
       return answer.writeHead(404).end();
+    if (busy[name] === Infinity) return;
     if (busy[name]-- > 0) return answer.writeHead(503).end();
     const kind = KINDS[path.extname(file).slice(1)],
       text = kind && kind !== 'image/webp',
