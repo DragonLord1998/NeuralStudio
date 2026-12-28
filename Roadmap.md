@@ -21,6 +21,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Three more in the list: shirt dress, wrap dress and jumpsuit
 - [x] After a fall, a jump or sitting, clothes go back to where they sat well
 - [x] A server that refuses a file once no longer stops the build of the page
+- [x] Hems hang still after a fall or after getting out of bed, also on a slow device (NeuralCloth)
 - [x] Furniture, arms and carried things are passed on to the soft tissue, which gives way to them; a hugged cushion gives way to the arms
 
 ## In progress

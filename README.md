@@ -91,7 +91,7 @@ As every part is loaded live, the first question when something looks wrong is w
 - When Alex is pushed around, a slow processor cannot keep up; then everything goes a little slower instead of jerking.
 - The hoodie is only for Sam: a hood does not know about hair yet, and Alex's would come through it.
 - On a small graphics card the dress makes walking jerky: around 30 pictures a second, and one in ten takes more than 80 ms.
-- While somebody lies on the floor or gets up, clothes can be bunched up. Once they stand, everything goes back to where it sat well. On a slow device, at around 8 pictures a second, a corner of the hem can swing up once more on Alex for about a second, by up to 7 cm, in the dress and the shirt dress.
+- While somebody lies on the floor or gets up, clothes can be bunched up. Once they stand, everything goes back to where it sat well.
 - Soft parts give way to arms, seats, beds and what is carried, but not to the character's own hands yet, and tight clothes do not press them deeper.
 - A hand can still pass through the body or a thing in some movements.
 - The suit is part of the characters. It gives way while clothes are on, and nothing takes it off without them. A dark strip of what always stays covered can show at the armholes of the dress, with Alex while walking and sitting, with Sam also while standing.
