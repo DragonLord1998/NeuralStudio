@@ -73,7 +73,7 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 ## Tests
 
 ```
-python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense
+python -m unittest discover tests       # the world without a browser: uses, falls, interruptions, nonsense; and a build whose servers refuse
 npm install playwright && npx playwright install chromium
 node tests/page.js                      # the built site in a browser
 node tests/touch.js                     # one finger and two, on a tablet and a phone

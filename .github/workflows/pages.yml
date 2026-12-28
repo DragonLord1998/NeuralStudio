@@ -87,6 +87,18 @@ jobs:
           pattern: moves-*
           path: NeuralStudio/build/moves
           merge-multiple: true
+      # Python, NumPy and the physics are kept, so that a server that refuses does not cost a build. Their sums are compared all the same
+      - name: What has to be fetched
+        id: fetched
+        working-directory: NeuralStudio
+        run: |
+          word=$(python tools/build_site.py --key)
+          echo "word=$word" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: NeuralStudio/build/fetched
+          key: fetched-${{ steps.fetched.outputs.word }}
       - name: Build
         working-directory: NeuralStudio
         run: |

@@ -17,6 +17,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] A pillow is shaken in both hands, and a coat comes off its hook to be looked at
 - [x] A list of clothes with groups and colours, made for fingers
 - [x] A slider for how tight clothes are
+- [x] A server that refuses a file once no longer stops the build of the page
 
 ## In progress
 

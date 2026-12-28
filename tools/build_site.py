@@ -9,6 +9,7 @@ with their known sums; what is fetched stays in build/fetched."""
 
 import argparse
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -16,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 import zipfile
 from base64 import b64encode
@@ -44,6 +46,7 @@ FETCHED = {
         "sha256-opLB9dfYoiCM1elPxGdgTBMcq80vwU/tbu/eEh5/q98=",
     ),
 }
+WAITS = 3, 10, 30  # seconds, before a server that refused or did not answer is asked again
 HOMES, WHO = ("flat", "cabin"), ("alex", "sam")
 # of numpy and of Python's library only what the world could need; tools/freeze.mjs tries whether it lives without the rest
 SPARE = (
@@ -71,15 +74,28 @@ LETTERS = (
 )
 
 
+def asked(address):
+    """what lies there. A busy server refuses now and then, also with 403, and that is no reason to build nothing"""
+    for wait in (*WAITS, None):
+        print("fetching", address, flush=True)
+        try:
+            with urllib.request.urlopen(address, timeout=120) as answer:
+                return answer.read()
+        except (OSError, http.client.HTTPException) as e:  # OSError: also every answer that is an error
+            code, why = getattr(e, "code", None), str(getattr(e, "reason", None) or e or "no answer")
+        if wait is None or not (code is None or code in (403, 429) or code >= 500):
+            raise SystemExit(f"{address} could not be fetched ({code or 'no answer'}: {why}); nothing was built")
+        print(f"{code or 'no answer'}: {why}. Once more in {wait} s", flush=True)
+        time.sleep(wait)
+
+
 def fetched(name, folder):
     address, known = FETCHED[name]
     kind, wanted = known.split("-", 1)
     to = folder / name
     data = to.read_bytes() if to.is_file() else None
     if data is None:
-        print("fetching", address, flush=True)
-        with urllib.request.urlopen(address, timeout=120) as answer:
-            data = answer.read()
+        data = asked(address)
     if b64encode(hashlib.new(kind, data).digest()).decode() != wanted:
         raise SystemExit(f"{name} is not the file it should be; nothing was built")
     folder.mkdir(parents=True, exist_ok=True)
@@ -195,6 +211,10 @@ if __name__ == "__main__":
         "--moves", type=Path, help="the folder with the movements made to measure; without it the ready movements of NeuralMotion are used everywhere"
     )
     a.add_argument("--fetched", type=Path, default=ROOT / "build/fetched")
+    a.add_argument("--key", action="store_true", help="only say a word that changes with the addresses and sums of what is fetched")
     a = a.parse_args()
-    size = build(a.to.resolve(), a.moves, a.fetched)
-    print(f"{a.to}: {size / 1e6:.0f} MB")
+    if a.key:
+        print(hashlib.sha256(json.dumps(FETCHED, sort_keys=True).encode()).hexdigest()[:16])
+    else:
+        size = build(a.to.resolve(), a.moves, a.fetched)
+        print(f"{a.to}: {size / 1e6:.0f} MB")
