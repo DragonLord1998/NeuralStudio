@@ -16,6 +16,8 @@ It needs WebGPU. Chrome and Edge have it on computers and Android, Safari on a M
 - Drag beside the figure to look round. Two fingers or the wheel come closer; far away the flat becomes a model.
 - "Live here" under Home: left alone, Alex finds something to do.
 
+**Where it stands (28 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/): Alex or Sam lives in the flat, uses it and wears a dress. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+
 ## Run it on your own computer
 
 ```
