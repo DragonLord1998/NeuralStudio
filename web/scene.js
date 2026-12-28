@@ -43,12 +43,14 @@ export class Scene {
     return home;
   }
 
-  // What hair and clothes can lie on. Only when something has changed: each new list wakes the hair
+  // What hair, clothes and flesh can lie on. Only when something has changed: each new list wakes the hair
   furnish() {
     const { home, person } = this;
     if (!home || !person) return;
     person.drawing.values({ boxes: home.surfaces, floor: 0 });
     person.clothes?.furnish(home.surfaces);
+    // for ten minutes after a change a browser may still have a NeuralBody or a NeuralHome that cannot do this
+    person.flesh?.furnish?.([...home.surfaces, ...(home.walls ?? [])], { floor: 0 });
   }
 
   get aspect() {

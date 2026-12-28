@@ -81,15 +81,19 @@ class Studio {
       start: ({ step }) => (this.waking = step),
       hello: (m) => this.hello(m),
       news: (n) => this.news(n),
-      moment: ({ time, numbers, air, values, helps }) => {
-        const { present: person, home } = this;
+      moment: ({ time, numbers, air, values, helps, holds }) => {
+        const { present: person, home } = this,
+          bones = 12 * person?.count;
         person?.flesh?.moment({
           time,
-          bones: numbers.subarray(0, 12 * person.count),
+          bones: numbers.subarray(0, bones),
           air,
           helps,
           values: values && this.added(values),
           water: home?.water(),
+          arms: !this.touch.grip?.taken, // not while a visitor moves them
+          // where it is at this moment; what `home` shows is a little behind
+          holds: home?.inHands?.filter((it) => it.name === holds).map((it) => ({ ...it, matrix: numbers.subarray(bones, bones + 12) })),
         });
       },
       refused: (m) => this.refused(m),
@@ -241,6 +245,7 @@ class Studio {
         });
       if (this.person !== person) return flesh.end();
       person.flesh = flesh;
+      this.scene.furnish();
       const { files } = await about('NeuralBody');
       this.more = [file, ...files.worker.map((f) => at('NeuralBody', f))]; // what its worker has loaded
       if (this.stand && !this.world.shown) flesh.moment({ time: -1, bones: this.stand }); // before the first moment of the world

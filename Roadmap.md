@@ -21,12 +21,13 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Three more in the list: shirt dress, wrap dress and jumpsuit
 - [x] After a fall, a jump or sitting, clothes go back to where they sat well
 - [x] A server that refuses a file once no longer stops the build of the page
+- [x] Furniture, arms and carried things are passed on to the soft tissue, which gives way to them; a hugged cushion gives way to the arms
 
 ## In progress
 
 - [ ] Nothing of what always stays covered shows at the armholes of the dress
 - [ ] Skirts and dresses that stay down while somebody sits
-- [ ] Furniture, arms, carried things and clothes are passed on to the soft tissue
+- [ ] Tight clothes press into soft tissue as they do in people: a small network for that is being prepared
 
 ## Next
 
@@ -42,7 +43,7 @@ What is known not to work well yet stands in the [README](README.md).
 | [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine/blob/main/Roadmap.md) | works, online. Whoever fell beside a wall now moves away from it while getting up. The ankles are being worked on. |
 | [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion/blob/main/Roadmap.md) | works, online: 128 ready movements, and movements made to measure for a body and a place. |
 | [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth/blob/main/Roadmap.md) | works, online: six outfits for Alex and seven for Sam, which find back to their place after falls, jumps and sitting, and a slider that makes them tighter or looser. Three more dresses are cut. |
-| [NeuralHome](https://github.com/DragonLord1998/NeuralHome/blob/main/Roadmap.md) | works, online: a furnished flat and a small cabin, now with room to sit at the dining table. |
-| [NeuralBody](https://github.com/DragonLord1998/NeuralBody/blob/main/Roadmap.md) | works, online: soft tissue, muscles, breath, heartbeat, blushing and sweat on a web page. |
+| [NeuralHome](https://github.com/DragonLord1998/NeuralHome/blob/main/Roadmap.md) | works, online: a furnished flat and a small cabin, with a cushion that gives way to the arms round it. |
+| [NeuralBody](https://github.com/DragonLord1998/NeuralBody/blob/main/Roadmap.md) | works, online: soft tissue that gives way to arms, furniture and carried things, muscles, breath, heartbeat, blushing and sweat on a web page. |
 | [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders/blob/main/Roadmap.md) | works, online: skin, eyes, lips, nails, hair, sweat, wetness and fabric in WebGPU, now with prints, and with skin instead of the suit under clothes. |
 | [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio/blob/main/Roadmap.md) | works, online: Alex or Sam lives in the flat, uses it and wears one of six outfits, Sam one of seven. |
