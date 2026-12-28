@@ -23,7 +23,8 @@ pip install numpy scipy mujoco && python -m neuralstudio
 Building needs [Node.js](https://nodejs.org) as well. The first start puts the page together in `site/`, and loads the other parts from the folders beside this one. It then uses the ready movements of NeuralMotion. For movements that fit every seat and tap exactly, run this before `python -m neuralstudio --build`; each of the 160 takes about a quarter of a minute:
 
 ```
-python tools/movements.py ../NeuralCharacterEngine/examples/alex.glb ../NeuralHome/home/flat.json ../NeuralHome/home/cabin.json build/moves/alex
+export PYTHONPATH=../NeuralMotion:../NeuralCharacterEngine:../NeuralHome/python
+python -m neuralmotion home alex ../NeuralHome/home/flat.json ../NeuralHome/home/cabin.json build/moves/alex
 ```
 
 ## What works

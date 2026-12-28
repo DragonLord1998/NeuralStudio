@@ -11,17 +11,16 @@ Files such as movements are asked for with {"t": "want", "file": ...}; `world.gi
 
 import json
 import math
+import tempfile
+from pathlib import Path
 
 import nce
 import numpy as np
 from neuralhome import LATER, Broken, Held, Resident
 
-from . import people
-
 FAR = 50.0  # metres: nothing in a home is further away
 HARDEST = 900.0  # newtons
 SLOWEST, FASTEST = 0.25, 3.0  # times the usual speed of a movement
-READY = "../NeuralMotion/motions"  # seen from the studio; what was made to measure lies in the studio's own `moves`
 STUMBLES, QUIET = 2.5, 0.3  # seconds, and metres a second
 HURRY = 6  # so many times faster than in life do they get warm and sweat: nobody watches somebody jump for eight minutes
 LOOKS = 3  # colour and sweat are told in every so many moments
@@ -32,6 +31,10 @@ try:
     from neuralbody.blood import Life
 except ImportError:  # NeuralBody is not there: then somebody breathes as the engine has it
     Life = None
+try:
+    from neuralmotion import wishes
+except ImportError:  # NeuralMotion is not there: then there are only the movements that the engine has of its own
+    wishes = None
 
 
 class Wrong(ValueError):
@@ -43,6 +46,14 @@ def number(m, key, low, high, usual=None):
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
         raise Wrong(f"{key} is no number")
     return min(high, max(low, float(v)))
+
+
+def from_file(data, read):
+    """what `read` makes of a file with these bytes in it (until nce.Motion.load and neuralhome.Flat take the bytes themselves)"""
+    with tempfile.TemporaryDirectory() as folder:
+        p = Path(folder) / "file"
+        p.write_bytes(data)
+        return read(p)
 
 
 def place(m, key="at", size=3):
@@ -85,7 +96,7 @@ class World:
             bones=list(c.names),
             roles={k: int(v) for k, v in c.roles.items()},
             hands=sorted(self.arm),
-            moves=self.movements(),
+            moves=wishes.choices(index, home.uses) if wishes else [dict(name=k, label=v) for k, v in nce.moves.ALL.items() if k != "idle"],
         )
         self.pose()
 
@@ -229,32 +240,19 @@ class World:
         m = None
         if data is not None:
             try:
-                m = people.motion(bytes(data))
+                m = from_file(bytes(data), nce.Motion.load)
             except (ValueError, KeyError, TypeError) as why:
                 self.tell(t="wrong", text=f"{file}: {why}")
         self.files[file] = m
 
-    def candidates(self, w):
-        """where a movement may lie, the best one first"""
-        name, made = people.file_name(w), self.index["made"]
-        for who in (self.name, *made):
-            if name in made.get(who, ()):
-                yield f"moves/{who}/{name}"
-                break
-        clip = w["clip"] if w["clip"] in self.index["ready"] else self.index["like"].get(w["clip"])
-        if clip:
-            yield f"{READY}/{clip}.motion.json"
+    def load(self, wish):
+        """the best movement for a wish of the home; LATER while it is on its way, None if there is none"""
 
-    def load(self, w):
-        for file in self.candidates(w):
+        def fetch(file):
             self.want(file)
-            if file in self.asked:
-                return LATER
-            if m := self.files.get(file):
-                if file.startswith(READY) and w.get("head") == "right":  # they all lie down with the head to the left
-                    m = people.mirrored(m)
-                return people.backwards(m) if file.startswith(READY) and w.get("reverse") else m
-        return None
+            return LATER if file in self.asked else self.files.get(file)
+
+        return wishes and wishes.load(wish, self.index, self.name, fetch, LATER)
 
     # ---- a moment ----
     def step(self, dt):
@@ -311,20 +309,6 @@ class World:
     def news(self):
         out, self.out = self.out, []
         return out
-
-    def movements(self):
-        """for the list in the page: name, label, and the use of this home it belongs to, if it needs a seat or something to touch"""
-        by = {}
-        for u in self.flat.uses:
-            by.setdefault(u["clip"], u)
-        rows = []
-        for name, q in self.index["ready"].items():
-            u = by.get(name)
-            if q["needs"] and not u:
-                continue  # nobody sits down on nothing
-            rows.append(dict(name=name, label=q["label"], **({} if not q["needs"] else dict(thing=u["thing"], what=u["do"]))))
-        rows += [dict(name=k, label=v) for k, v in nce.moves.ALL.items() if k not in self.index["ready"] and k != "idle"]
-        return sorted(rows, key=lambda r: r["label"])
 
 
 class Play:

@@ -27,7 +27,7 @@ export class World {
   constructor(on) {
     Object.assign(this, { on, awake: false, poses: [], shown: null, waiting: [], turn: 0, holds: null });
     this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-    handTo(this.worker, ['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody']);
+    handTo(this.worker, ['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody', 'NeuralMotion']);
     this.worker.onmessage = ({ data }) => this.hear(data);
     this.worker.onerror = (e) => {
       e.preventDefault?.();

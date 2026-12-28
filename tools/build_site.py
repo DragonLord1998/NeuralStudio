@@ -2,7 +2,7 @@
 the characters. All else is loaded from the other parts while the page runs (web/parts.js), and no file of theirs may lie in the site.
 
     python tools/build_site.py                      everything, into site/
-    python tools/build_site.py --moves build/moves  with the movements that tools/movements.py has made
+    python tools/build_site.py --moves build/moves  with the movements that python -m neuralmotion home has made
 
 The other repos of the series have to lie beside this one. Pyodide, NumPy and MuJoCo are fetched once, in the versions below, and compared
 with their known sums; what is fetched stays in build/fetched."""
@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -22,11 +23,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tools"))
 from neuralstudio import parts  # noqa: E402
 
 parts.python_parts()
-import index as movements  # noqa: E402
+from neuralmotion import homes  # noqa: E402
 
 BESIDE = parts.BESIDE
 # name: (address, sum as the package registry or Pyodide's own list gives it)
@@ -44,7 +44,7 @@ FETCHED = {
         "sha256-opLB9dfYoiCM1elPxGdgTBMcq80vwU/tbu/eEh5/q98=",
     ),
 }
-HOMES = ("flat", "cabin")
+HOMES, WHO = ("flat", "cabin"), ("alex", "sam")
 # of numpy and of Python's library only what the world could need; tools/freeze.mjs tries whether it lives without the rest
 SPARE = (
     *("/tests/", "/_pyinstaller/", "/f2py/", "/distutils/", "/typing/", "/testing/", ".pyi", ".pxd", "/include/", "/doc/", "/conftest.py"),
@@ -149,6 +149,16 @@ def licences(to):
     shutil.copyfile(ROOT / "LICENSE", to / "NeuralStudio.txt")
 
 
+def tell(who, folder, plans):
+    """how many movements were made to measure for somebody, and whether some are still to come"""
+    names = {homes.file_name(wish) for plan in plans for _, wish in homes.wishes(plan)}
+    made, out = (sum((folder / n).with_suffix(end).is_file() for n in names) for end in (".json", ".why"))
+    missing = len(names) - made - out
+    print(f"Movements for {who}: {made} made, {out} left out because the ready one is no worse, {missing} missing")
+    if missing and "GITHUB_ACTIONS" in os.environ:  # then it stands in the summary of the run
+        print(f"::warning::{missing} movements for {who} are missing; the ready ones are used until a later build has made them")
+
+
 def build(site, moves, folder):
     if gone := parts.missing():
         raise SystemExit("These repos have to lie beside this one: " + ", ".join(gone))
@@ -163,11 +173,13 @@ def build(site, moves, folder):
         shutil.copyfile(ROOT / name, site / name)
     engine(site / "engine", folder)
     if moves:
-        shutil.copytree(moves, site / "moves")
-    index = movements.write(site / "moves")
+        shutil.copytree(moves, site / "moves", ignore=shutil.ignore_patterns("*.why", "*.half"))
+    index = homes.write(site / "moves")
     plans = [json.loads((BESIDE / f"NeuralHome/home/{h}.json").read_text(encoding="utf-8")) for h in HOMES]
-    for clip, thing in movements.holes(index, plans).items():
+    for clip, thing in homes.holes(index, plans).items():
         print(f"There is no movement {clip}; {thing} cannot be used that way")
+    for who in WHO if moves else ():
+        tell(who, moves / who, plans)
     node("freeze.mjs", site)
     licences(site / "licences")
     (site / ".nojekyll").write_text("")
@@ -179,7 +191,9 @@ def build(site, moves, folder):
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--to", type=Path, default=ROOT / "site")
-    a.add_argument("--moves", type=Path, help="the folder of tools/movements.py; without it the ready movements of NeuralMotion are used everywhere")
+    a.add_argument(
+        "--moves", type=Path, help="the folder with the movements made to measure; without it the ready movements of NeuralMotion are used everywhere"
+    )
     a.add_argument("--fetched", type=Path, default=ROOT / "build/fetched")
     a = a.parse_args()
     size = build(a.to.resolve(), a.moves, a.fetched)

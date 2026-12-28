@@ -14,9 +14,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  # Movements made to measure for every seat and tap take most of an hour of one core for each character. What is made is kept under a word that
+  # changes with the rules and with this character, so old ones are never taken for new. Whatever is not done in time, the next build goes on
+  # with; until then, and if anything fails here, the page uses the ready movements of NeuralMotion.
+  movements:
+    strategy:
+      fail-fast: false
+      matrix:
+        who: [alex, sam]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 32
+    env:
+      PYTHONPATH: ${{ github.workspace }}/NeuralMotion:${{ github.workspace }}/NeuralCharacterEngine:${{ github.workspace }}/NeuralHome/python
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+    steps:
+      - name: The parts that make them
+        run: for part in NeuralCharacterEngine NeuralMotion NeuralHome; do git clone --quiet --depth 1 "https://github.com/DragonLord1998/$part"; done
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.4.6 scipy==1.18.0 mujoco==4.2.0
+      - name: What they depend on
+        id: rules
+        run: echo "word=$(python -m neuralmotion key NeuralCharacterEngine/examples/${{ matrix.who }}.glb)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: moves
+          key: moves-${{ matrix.who }}-${{ steps.rules.outputs.word }}-${{ github.run_id }}
+          restore-keys: moves-${{ matrix.who }}-${{ steps.rules.outputs.word }}-
+      - name: Make what is missing
+        continue-on-error: true
+        timeout-minutes: 27
+        run: |
+          python -m neuralmotion home "NeuralCharacterEngine/examples/${{ matrix.who }}.glb" NeuralHome/home/flat.json NeuralHome/home/cabin.json "moves/${{ matrix.who }}" --processes "$(nproc)" --minutes 25
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: moves
+          key: moves-${{ matrix.who }}-${{ steps.rules.outputs.word }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: moves-${{ matrix.who }}
+          path: moves
+          overwrite: true
+          retention-days: 1
+
+  build:
+    needs: movements
+    if: ${{ !cancelled() }} # without them the page still works
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,37 +81,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install numpy==2.4.6 scipy==1.18.0 mujoco==4.2.0
-      - name: What the movements depend on
-        id: rules
-        working-directory: NeuralStudio
-        run: echo "word=$(python tools/movements.py key ../NeuralCharacterEngine/examples/*.glb)" >> "$GITHUB_OUTPUT"
-      # Movements made to measure for every seat and tap take long. A build spends a few minutes on them and keeps what it has made, so each
-      # one goes on where the last one stopped; until then, and if anything fails here, the page uses the ready movements of NeuralMotion.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
+          pattern: moves-*
           path: NeuralStudio/build/moves
-          key: moves-${{ steps.rules.outputs.word }}-${{ github.run_id }}
-          # the second line: what was kept under an older name, made with the same rules (word 794f6866cd60a331baf2). It can go once a build has kept them anew
-          restore-keys: |
-            moves-${{ steps.rules.outputs.word }}-
-            moves-129edbf5237739a8a3cb1c6f10fc7ff4c34ee30d0ec18eec1805c9f6018d2783-
-      - name: Movements to measure
-        working-directory: NeuralStudio
-        continue-on-error: true
-        timeout-minutes: 9
-        run: |
-          for who in alex sam; do
-            python tools/movements.py "../NeuralCharacterEngine/examples/$who.glb" ../NeuralHome/home/flat.json ../NeuralHome/home/cabin.json "build/moves/$who" --processes "$(nproc)" --minutes 4
-          done
-        env:
-          OMP_NUM_THREADS: 1
-          OPENBLAS_NUM_THREADS: 1
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        continue-on-error: true
-        with:
-          path: NeuralStudio/build/moves
-          key: moves-${{ steps.rules.outputs.word }}-${{ github.run_id }}
+          merge-multiple: true
       - name: Build
         working-directory: NeuralStudio
         run: |
@@ -74,6 +98,7 @@ jobs:
 
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }} # said here, because it would not run after a failure in `movements`
     runs-on: ubuntu-latest
     permissions:
       pages: write

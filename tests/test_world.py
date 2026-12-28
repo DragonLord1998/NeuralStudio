@@ -16,20 +16,20 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+sys.path.insert(0, str(ROOT))
 from neuralstudio import parts  # noqa: E402
 
 parts.python_parts()
-import index as movements  # noqa: E402
 import nce  # noqa: E402
 from neuralhome import Flat  # noqa: E402
+from neuralmotion import homes  # noqa: E402
 
 from neuralstudio.world import World  # noqa: E402
 
 EXAMPLES = parts.BESIDE / "NeuralCharacterEngine/examples"
 HOMES = parts.BESIDE / "NeuralHome/home"
 with tempfile.TemporaryDirectory() as folder:
-    INDEX = movements.write(Path(folder))
+    INDEX = homes.write(folder)
 kept = lru_cache(lambda who: (EXAMPLES / f"{who}.glb").read_bytes())
 body = lru_cache(lambda who: (EXAMPLES / f"{who}.prepared.json").read_bytes())
 
@@ -542,7 +542,7 @@ class Prepared(unittest.TestCase):
 
     def test_every_use_has_a_movement(self):
         plans = [json.loads((HOMES / f"{h}.json").read_text(encoding="utf-8")) for h in ("flat", "cabin")]
-        self.assertEqual(movements.holes(INDEX, plans), {})
+        self.assertEqual(homes.holes(INDEX, plans), {})
 
 
 if __name__ == "__main__":

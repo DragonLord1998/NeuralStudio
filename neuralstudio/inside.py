@@ -1,12 +1,10 @@
 """What the worker in the browser calls (web/worker.js): one world at a time, with plain text and bytes going in and out."""
 
 import json
-import tempfile
-from pathlib import Path
 
 from neuralhome import Flat
 
-from .world import World
+from .world import World, from_file
 
 world = None
 
@@ -14,14 +12,7 @@ world = None
 def begin(name, character, plan, index, kept):
     global world
     world = None  # if this one fails, there is none
-    world = World(name, character.to_bytes(), flat(plan), json.loads(index), kept=kept.to_bytes() if kept else None)
-
-
-def flat(plan):
-    with tempfile.TemporaryDirectory() as folder:
-        p = Path(folder) / "plan.json"
-        p.write_text(plan, encoding="utf-8")
-        return Flat(p)
+    world = World(name, character.to_bytes(), from_file(plan.encode(), Flat), json.loads(index), kept=kept.to_bytes() if kept else None)
 
 
 def say(text):

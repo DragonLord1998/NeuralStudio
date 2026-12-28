@@ -87,11 +87,9 @@ Python reads and compiles its library each time it starts: eight seconds on a sl
 
 `nce.load(glb, prepared=...)` takes what the engine has found out about a body beforehand.
 
-## NeuralMotion, when the site is built
+## NeuralMotion
 
-A seat has a height and a tap a place, so `tools/movements.py` makes a movement for each character and each use of each home. `needs` of NeuralHome says from where the thing is seen, and `people.file_name` names the file. Where one is missing, the ready movement of that name is played: it begins a little beside, so that it ends on the seat (NeuralHome does that), and is mirrored where the pillow lies on the right, because they all lie down with the head to the left.
-
-`from neuralmotion import library` gives a function, not the module of that name; the tools import `neuralmotion.library` by its full name.
+A seat has a height and a tap a place, so `python -m neuralmotion home` makes a movement for each character and each use of each home. `needs` of NeuralHome says from where the thing is seen. If the ready movement of NeuralMotion is no worse, the new one is left out, and a file with the ending `.why` says what was wrong; it is kept, so nobody tries again, but it is not in the site. In the page `neuralmotion.wishes` finds the file for a wish: the one that was made for it, else the ready movement of that name, turned round where it has to be. That one begins a little beside, so that it ends on the seat (NeuralHome does that).
 
 ## NeuralHome and NeuralShaders, in the page
 
@@ -134,12 +132,10 @@ Each of these goes as soon as the part has it. The code says so in the same plac
 | What the studio does | Where | Whose it is |
 |---|---|---|
 | An end to stepping against furniture | `World.stumble` | NeuralCharacterEngine |
-| A movement played backwards or mirrored | `people.backwards`, `people.mirrored` | NeuralCharacterEngine (`Motion`) |
-| Rules and ready movements with the same name `library` | `tools/movements.py`, `tools/index.py` | NeuralMotion |
-| A ready movement for whoever lies with the head to the other side | `World.load`, `people.mirrored` | NeuralMotion |
-| Movements made to measure, and the list of all movements | `tools/movements.py`, `tools/index.py` | NeuralMotion |
+| A movement on the spot, faster or slower, once or again and again | `Play` | NeuralCharacterEngine |
+| A file for what only reads files | `from_file` | NeuralCharacterEngine (`Motion.load`), NeuralHome (`Flat`) |
 
-What stays here, because it needs two parts at once: which movement is loaded for a wish of the home, the direction of a push by the free floor, and starting Python from a kept memory.
+What stays here, because it needs two parts at once: the direction of a push by the free floor, and starting Python from a kept memory.
 
 ## Not here yet
 

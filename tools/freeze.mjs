@@ -66,7 +66,7 @@ live()
 `;
 const live = (p) => {
   // the other parts, as the page fetches them
-  for (const part of ['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody'])
+  for (const part of ['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody', 'NeuralMotion'])
     for (const [name, { at, files }] of Object.entries(JSON.parse(readFileSync(path.join(beside, part, 'browser.json'))).python)) {
       for (const f of files) {
         p.FS.mkdirTree(path.posix.dirname(`/parts/${name}/${f}`));

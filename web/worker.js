@@ -14,12 +14,11 @@ let python = null, // functions of neuralstudio/inside.py
   turn = 0; // counts the worlds: what was meant for an old one is dropped
 const tell = (t, more) => postMessage({ t, ...more });
 
-// the Python of the other parts, as it is now. Without NeuralBody somebody breathes as the engine has it
-expect(['NeuralCharacterEngine', 'NeuralHome', 'NeuralBody']);
-async function theirs() {
-  const [engine, home, body] = await Promise.all([codeOf('NeuralCharacterEngine'), codeOf('NeuralHome'), codeOf('NeuralBody').catch(() => [])]);
-  return [...engine, ...home, ...body];
-}
+// the Python of the other parts, as it is now. Without NeuralBody somebody breathes as the engine has it, without NeuralMotion it has few movements
+const NEEDED = ['NeuralCharacterEngine', 'NeuralHome'],
+  MORE = ['NeuralBody', 'NeuralMotion'];
+expect([...NEEDED, ...MORE]);
+const theirs = async () => (await Promise.all([...NEEDED.map(codeOf), ...MORE.map((part) => codeOf(part).catch(() => []))])).flat();
 
 // These files come while the page still puts the flat together; what costs time to compute waits until somebody asks for the world.
 const early = {

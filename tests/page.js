@@ -157,8 +157,8 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
       sent.files.includes(f),
     ),
   );
-  // Counted per thread: threads share no modules, so one that the page and a worker use is loaded by each of them. All else comes once. What a
-  // worker imports in its first lines is loaded in the name of the page and missing in its own list, so that is read from the files
+  // Counted per thread, which are the page, the world and the flesh: they share no modules, so one that two of them use is loaded by both. All else
+  // comes once. What a worker imports in its first lines is loaded in the name of the page and missing in its own list, so that is read from the files
   const imports = (file, seen = new Set()) => {
       if (seen.has(file)) return seen;
       seen.add(file);
@@ -166,9 +166,11 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
         imports(path.posix.join(path.posix.dirname(file), next), seen);
       return seen;
     },
-    lists = await page.evaluate(() => [performance.getEntriesByType('resource').map((e) => e.name), studio.files || []]),
+    lists = await page.evaluate(() => [performance.getEntriesByType('resource').map((e) => e.name), studio.files || [], studio.more || []]),
     threads = lists.map((names) => new Set(names.map((name) => name.replace(address.replace('NeuralStudio/', ''), ''))));
   imports('web/worker.js').forEach((f) => threads[1].add(`NeuralStudio/${f}`));
+  const flesh = imports('../../NeuralBody/js/flesh.js'); // what the page itself takes of NeuralBody; the rest is only the worker's
+  for (const f of threads[2]) if (f.endsWith('js') && !flesh.has(`../../${f}`)) threads[0].delete(f);
   const times = (f) => sent.files.filter((other) => other === f).length,
     users = (f) => threads.filter((files) => files.has(f)).length,
     twice = [...new Set(sent.files)].filter((f) => times(f) > (f.endsWith('js') ? Math.max(1, users(f)) : 1));
