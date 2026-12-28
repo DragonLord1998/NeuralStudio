@@ -13,17 +13,19 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Old files no longer meet new ones after an update
 - [x] Alex appears in Safari (seen by a visitor on 28 December 2026)
 - [x] With a dress on, the suit gives way to skin, all but bust, hips and seat, which always stay covered
+- [x] The fuller Alex
+- [x] A pillow is shaken in both hands, and a coat comes off its hook to be looked at
 
 ## In progress
 
 - [ ] A list of clothes with groups and colours, made for fingers
+- [ ] A slider for how tight clothes are
 - [ ] Nothing of what always stays covered shows at the armholes of the dress
 - [ ] Furniture, arms, carried things and clothes are passed on to the soft tissue
 
 ## Next
 
 - [ ] Six new dresses in the list, as soon as NeuralCloth has them
-- [ ] The fuller Alex
 - [ ] Tests on a real iPad and phone, and in Firefox
 
 What is known not to work well yet stands in the [README](README.md).
@@ -32,10 +34,10 @@ What is known not to work well yet stands in the [README](README.md).
 
 | Repo | Status |
 | --- | --- |
-| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine/blob/main/Roadmap.md) | works, online. A fuller Alex is tested and comes next. |
+| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine/blob/main/Roadmap.md) | works, online. Getting up beside a wall and the ankles are being worked on. |
 | [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion/blob/main/Roadmap.md) | works, online: 120 ready movements, and movements made to measure for a body and a place. |
 | [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth/blob/main/Roadmap.md) | works, online: the dress can be worn in the studio. More outfits are being sewn. |
 | [NeuralHome](https://github.com/DragonLord1998/NeuralHome/blob/main/Roadmap.md) | works, online: a furnished flat and a small cabin. |
 | [NeuralBody](https://github.com/DragonLord1998/NeuralBody/blob/main/Roadmap.md) | works, online: soft tissue, muscles, breath, heartbeat, blushing and sweat on a web page. |
-| [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders/blob/main/Roadmap.md) | works, online: skin, eyes, lips, nails, hair, sweat, wetness and fabric in WebGPU. |
+| [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders/blob/main/Roadmap.md) | works, online: skin, eyes, lips, nails, hair, sweat, wetness and fabric in WebGPU, now with prints, and with skin instead of the suit under clothes. |
 | [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio/blob/main/Roadmap.md) | works, online: Alex or Sam lives in the flat, uses it and wears a dress. |
