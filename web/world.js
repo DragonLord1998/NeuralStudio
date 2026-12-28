@@ -66,7 +66,7 @@ export class World {
   }
 
   start({ name, file = null, home }) {
-    this.wish = { t: 'start', name, file, home };
+    this.wish = { t: 'start', name, file, home, turn: ++this.turn };
     this.worker.postMessage(this.wish);
     this.listen();
   }
@@ -84,10 +84,10 @@ export class World {
   }
 
   hear(m) {
+    if (m.turn && m.turn !== this.wish?.turn) return; // from a world that is over
     if (m.t === 'refused' || m.t === 'stopped') clearTimeout(this.patience);
     else this.listen();
     if (m.t !== 'news') return this.on[m.t]?.(m);
-    if (!this.wish) return;
     for (const n of m.news) {
       if (n.t === 'pose') {
         this.poses.push({

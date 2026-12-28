@@ -21,7 +21,7 @@ const check = (name, ok, more = '') => {
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 
 (async () => {
-  const { address, sent, server } = await serve(site),
+  const { address, sent, server } = await serve(site, {}, { 'NeuralShaders/shapes/sam.shape': 3 }),
     browser = await chromium.launch({
       executablePath: process.env.CHROMIUM || undefined,
       headless: true,
@@ -32,7 +32,14 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     wrong = [];
   const listen = (p) => {
     p.on('pageerror', (e) => wrong.push(e.message));
-    p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/instance count of 0/.test(m.text()) && wrong.push(m.text()));
+    p.on(
+      'console',
+      (m) =>
+        ['error', 'warning'].includes(m.type()) &&
+        !/instance count of 0/.test(m.text()) &&
+        !(m.location().url.endsWith('sam.shape') && /503/.test(m.text())) && // that is asked for, see above
+        wrong.push(m.text()),
+    );
   };
   listen(page);
   const look = async (name) => pictures && (await page.screenshot({ path: path.join(pictures, `${name}.png`) })),
@@ -377,7 +384,9 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   // ---- other sizes ----
   for (const [w, h] of [
     [820, 1180],
+    [768, 1024],
     [390, 844],
+    [320, 568],
     [844, 390],
   ]) {
     await page.setViewportSize({ width: w, height: h });
@@ -391,6 +400,23 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     check(`${w} x ${h}: nothing sticks out`, out);
     await look(`${w}x${h}`);
     await page.click('[data-sheet=character]');
+    const [line, text, button, wide] = await page.evaluate(() => {
+      studio.fail('Alex could not be shown: NeuralCharacterEngine/examples/alex.glb could not be loaded. The flat is open all the same');
+      const out = ['line', 'line-text', 'line-stop'].map((id) => document.getElementById(id).getBoundingClientRect().toJSON());
+      return [...out, document.getElementById('line-stop').scrollWidth];
+    });
+    await look(`${w}x${h}-line`);
+    await page.evaluate(() => ((studio.trouble = ''), studio.status('')));
+    check(
+      `${w} x ${h}: a long message leaves the button whole`,
+      line.left >= 0 &&
+        line.right <= w &&
+        text.right <= button.left &&
+        button.right <= line.right &&
+        button.height === 44 &&
+        wide <= Math.ceil(button.width),
+      `${Math.round(text.width)} + ${Math.round(button.width)} of ${w}, ${Math.round(line.height)} high`,
+    );
   }
   const speed = await page.evaluate(() => ({
     world: studio.cost,
@@ -400,6 +426,44 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   console.log(
     `     one moment of the world ${speed.world.toFixed(1)} ms, a picture ${speed.card.toFixed(0)} ms at ${Math.round(speed.scale * 100)} % of its size`,
   );
+
+  // ---- somebody else ----
+  // Sam's shape comes at the fourth try only, so the world speaks of Sam while Alex is still in the picture. Errors are told at the end
+  await page.click('[data-sheet=character]');
+  await page.click('#sheet label:has-text("Sam")');
+  const early = await until(() => studio.world.awake && studio.here !== studio.turn && studio.name === 'Sam', null, 30000);
+  check(
+    'Sam can come instead of Alex, also if the world is there first',
+    early && (await until(() => studio.present && studio.world.awake, null, 30000)),
+  );
+  const choose = (name) => page.click(`#sheet label:has-text("${name}")`),
+    there = (name) => until((name) => studio.name === name && studio.present && studio.world.awake && studio.state === 'standing', name, 30000),
+    still = () => page.evaluate(() => [studio.here === studio.turn, String(studio.person.numbers.subarray(0, 12 * studio.person.count))]);
+  for (const [thing, what, name] of [
+    ['sofa', 'sit', 'Alex'],
+    ['bed', 'side', 'Sam'],
+  ]) {
+    await page.evaluate(([thing, what]) => studio.use(thing, what), [thing, what]);
+    await until(() => studio.doing?.phase === 'loop');
+    await choose(name);
+    const [here, was] = await still();
+    await wait(100);
+    const [, is] = await still();
+    check(`${name} can come while the other one is busy with the ${thing}, who keeps still until then`, !here && was === is && (await there(name)));
+  }
+  // twice at once, and once more while the world of the first one is being made
+  await choose('Alex');
+  await choose('Sam');
+  check('whoever is chosen last is there, also after two quick changes', (await there('Sam')) && (await until(() => studio.person.flesh)));
+  await choose('Alex');
+  await until(() => studio.waking === 'character');
+  await choose('Sam');
+  await until(() => studio.waking === 'character');
+  await choose('Alex');
+  check('and after two while the worlds are being made', (await there('Alex')) && (await until(() => studio.person.flesh)));
+  await wait(1000);
+  await look('changed');
+  await page.click('[data-sheet=character]');
 
   // ---- the next visit ----
   await until(() => navigator.serviceWorker.controller, null, 15000);

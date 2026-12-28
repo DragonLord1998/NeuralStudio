@@ -56,14 +56,15 @@ async function visit(browser, address, [width, height]) {
       if (lift) await fingers('touchEnd', []);
     },
     stands = () => until(() => studio.state === 'standing' && !studio.doing, null, 40000),
-    // until the eye rests: a place that is measured while it still moves is somewhere else when the finger comes down
+    // until the eye rests and no longer turns after somebody: a place that is measured while it does is somewhere else when the finger comes down
     rest = () =>
       page.evaluate(async () => {
         const picture = () => new Promise(requestAnimationFrame);
-        for (let k = 0, from = [9, 9, 9]; k < 60; k++) {
-          const eye = [...studio.scene.seen.eye];
-          if (Math.hypot(...eye.map((v, i) => v - from[i])) < 0.005) return;
-          from = eye;
+        for (let k = 0, from = []; k < 60; k++) {
+          const { eye, ahead } = studio.scene.seen,
+            now = [...eye, ...ahead];
+          if (Math.hypot(...now.map((v, i) => v - from[i])) < 0.005) return;
+          from = now;
           for (let n = 0; n < 10; n++) await picture();
         }
       }),
@@ -80,8 +81,21 @@ async function visit(browser, address, [width, height]) {
         z = dot(d, v.ahead);
       return [((dot(d, v.right) / z / v.high / v.aspect + 1) / 2) * innerWidth, ((1 - dot(d, v.above) / z / v.high) / 2) * innerHeight];
     };
-    // a free place of the picture beside the figure where good(hit, far, y) holds; hit: of the home, far: metres to the figure along the floor
-    window.place = (good) => {
+    const met = (x, y) => {
+      const { scene, touch } = studio;
+      return scene.home.pick(scene.seen.eye, scene.camera.constructor.ray(scene.seen, ...touch.where({ clientX: x, clientY: y })));
+    };
+    // a free place of the picture beside the figure where good(hit, far, y) holds, and still does a little later: the eye may come along only then.
+    // hit: of the home, far: metres to the figure along the floor
+    window.place = async (good) => {
+      for (let k = 0; k < 10; k++) {
+        const p = free(good);
+        await new Promise((f) => setTimeout(f, p ? 700 : 0));
+        if (!p || met(...p.at)?.thing === p.hit.thing) return p;
+      }
+      return null;
+    };
+    const free = (good) => {
       const { scene, touch, person } = studio,
         me = person.joint('hips');
       for (let y = innerHeight * 0.88; y > 60; y -= 12)
@@ -148,7 +162,10 @@ async function visit(browser, address, [width, height]) {
   await stands();
   await rest();
   const thing = await page.evaluate(() =>
-    place((hit) => hit.thing !== 'room' && studio.home.things[hit.thing]?.uses.some((u) => !studio.missing.has(`${hit.thing} ${u.do}`))),
+    place(
+      (hit) =>
+        hit.thing !== 'room' && hit.kind !== 'rug' && studio.home.things[hit.thing]?.uses.some((u) => !studio.missing.has(`${hit.thing} ${u.do}`)),
+    ),
   );
   if (thing) {
     await tap(thing.at);
@@ -165,7 +182,7 @@ async function visit(browser, address, [width, height]) {
           b.bottom <= innerHeight &&
           (b.right <= bar.left || b.bottom <= bar.top || b.top >= bar.bottom),
         all.filter((e) => e.getBoundingClientRect().height < 43.5).length,
-        all.map((e) => e.textContent).join(', '),
+        `the finger met ${studio.touch.thing?.thing}, ${document.getElementById('choices-title').textContent}: ${all.map((e) => e.textContent).join(', ')}`,
       ];
     });
     say(`a tap on a thing (${thing.hit.thing}) offers what can be done`, there && inside && !low, `${names}; ${low} lower than a fingertip`);

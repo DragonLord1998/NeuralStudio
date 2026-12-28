@@ -79,7 +79,7 @@ class Studio {
       hello: (m) => this.hello(m),
       news: (n) => this.news(n),
       moment: ({ time, numbers, air, values, helps }) => {
-        const { person, home } = this;
+        const { present: person, home } = this;
         person?.flesh?.moment({
           time,
           bones: numbers.subarray(0, 12 * person.count),
@@ -177,6 +177,11 @@ class Studio {
     this.ready();
   }
 
+  // While somebody else is coming, the one from before is still in the picture, but the world already speaks of the new one
+  get present() {
+    return this.here === this.turn ? this.person : null;
+  }
+
   // for whoever waits from outside: 'picture' when the home and somebody can be seen, 'world' when that somebody moves
   ready() {
     this.rest();
@@ -272,7 +277,7 @@ class Studio {
       } catch (e) {
         return this.refused({ text: e.message });
       }
-    } else this.person?.know({ bones: m.bones, roles: m.roles });
+    } else this.present?.know({ bones: m.bones, roles: m.roles });
     this.world.say({ do: 'live', on: this.set.live });
     this.world.say({ do: 'day', evening: this.set.light === 'evening' });
     if (this.set.breath !== 1) this.world.say({ do: 'breathe', much: this.set.breath });
@@ -315,7 +320,7 @@ class Studio {
 
   // ---- a picture ----
   draw(dt) {
-    const { world, person, home, scene } = this,
+    const { world, present: person, home, scene } = this,
       now = world.pose(dt) || this.stand;
     if (now && person) {
       person.pose(now, this.asleep, world.shown || 0);

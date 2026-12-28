@@ -1,5 +1,5 @@
 // The world beside the page: Python (Pyodide) with the engine, and MuJoCo. It runs in a worker of its own, so the picture never waits for it.
-// In come { t: 'part', part, list }, what another part offers, { t: 'start', name, file, home }, { t: 'say', m }, { t: 'still' } (that world is
+// In come { t: 'part', part, list }, what another part offers, { t: 'start', name, file, home, turn }, { t: 'say', m }, { t: 'still' } (that world is
 // over) and { t: 'rest', on }. Out go the news of neuralstudio/world.py, and how far the start has come.
 import { file, module, need, unpacked } from './files.js';
 import { at, expect, handed, load, python as codeOf } from './parts.js';
@@ -12,7 +12,7 @@ const here = new URL('../', import.meta.url),
 let python = null, // functions of neuralstudio/inside.py
   resting = false,
   running = false,
-  turn = 0; // counts the worlds: what was meant for an old one is dropped
+  turn = 0; // which world it is, as the page counts them, or 0: what was meant for an old one is dropped
 const tell = (t, more) => postMessage({ t, ...more });
 
 // the Python of the other parts, as it is now. Without NeuralBody somebody breathes as the engine has it, without NeuralMotion it has few movements
@@ -81,8 +81,8 @@ const index = {};
 const plans = {};
 const text = async (path) => new TextDecoder().decode(await need(path));
 
-async function start({ name, file: own, home }) {
-  const mine = ++turn;
+async function start({ name, file: own, home, turn: mine }) {
+  turn = mine;
   await (ready ||= begin());
   const [character, plan, list, kept] = await Promise.all([
     own ? new Uint8Array(own) : need(at('NeuralCharacterEngine', `examples/${name}.glb`)),
@@ -119,7 +119,7 @@ function send(mine) {
   }
   if (out.length)
     postMessage(
-      { t: 'news', news: out },
+      { t: 'news', turn: mine, news: out },
       out.flatMap((h) => (h.data ? [h.data] : [])),
     );
 }
@@ -154,7 +154,7 @@ onmessage = async ({ data: m }) => {
   try {
     if (m.t === 'part') handed(m);
     else if (m.t === 'start') await start(m);
-    else if (m.t === 'still') (turn++, (running = false));
+    else if (m.t === 'still') ((turn = 0), (running = false));
     else if (m.t === 'say') python?.say(JSON.stringify(m.m));
     else if (m.t === 'rest') {
       resting = m.on;
@@ -167,7 +167,11 @@ onmessage = async ({ data: m }) => {
     const lines = String(e.message || e)
       .trim()
       .split('\n');
-    tell(m.t === 'start' ? 'refused' : 'stopped', { text: lines.at(-1).replace(/^\w*(Error|Exception): /, ''), whole: lines.join('\n') });
+    tell(m.t === 'start' ? 'refused' : 'stopped', {
+      turn: m.turn,
+      text: lines.at(-1).replace(/^\w*(Error|Exception): /, ''),
+      whole: lines.join('\n'),
+    });
   }
 };
 tell('there');
