@@ -29,6 +29,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] A server that refuses a file once no longer stops the build of the page
 - [x] Hems hang still after a fall or after getting out of bed, also on a slow device (NeuralCloth)
 - [x] Furniture, arms and carried things are passed on to the soft tissue, which gives way to them; a hugged cushion gives way to the arms
+- [x] Arms that hang loosely and swing while walking, and come up ahead for balance in a squat, past the chest and not through it (NeuralCharacterEngine, NeuralMotion)
 
 ## In progress
 
