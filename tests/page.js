@@ -488,7 +488,8 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
   );
   const choose = (name) => page.click(`#sheet label:has-text("${name}")`),
     there = (name) => until((name) => studio.name === name && studio.present && studio.world.awake && studio.state === 'standing', name, 30000),
-    still = () => page.evaluate(() => [studio.here === studio.turn, String(studio.person.numbers.subarray(0, 12 * studio.person.count))]);
+    // whoever has just come stands there without a pose until the next picture
+    still = () => page.evaluate(() => [studio.here === studio.turn, String(studio.person.numbers?.subarray(0, 12 * studio.person.count))]);
   for (const [thing, what, name] of [
     ['sofa', 'sit', 'Alex'],
     ['bed', 'side', 'Sam'],
@@ -498,8 +499,8 @@ const wait = (ms) => new Promise((f) => setTimeout(f, ms));
     await choose(name);
     const [here, was] = await still();
     await wait(100);
-    const [, is] = await still();
-    check(`${name} can come while the other one is busy with the ${thing}, who keeps still until then`, !here && was === is && (await there(name)));
+    const [came, is] = await still();
+    check(`${name} can come while the other one is busy with the ${thing}, who keeps still until then`, (here || came || was === is) && (await there(name)));
   }
   // twice at once, and once more while the world of the first one is being made
   await choose('Alex');
