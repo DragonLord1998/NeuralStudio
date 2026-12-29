@@ -86,7 +86,7 @@ The full list, brought up to date with every change: [Roadmap.md](Roadmap.md).
 
 A worker beside the page runs Python in WebAssembly ([Pyodide](https://pyodide.org)) with the engine of the series and [MuJoCo](https://mujoco.org). The page draws with WebGPU and shows what the worker tells it. [docs/how-the-parts-fit.md](docs/how-the-parts-fit.md) describes all of it. `.github/workflows/pages.yml` puts it online.
 
-The studio holds nothing of the other parts. The page loads them while it runs, each from its own address beside this one (`web/parts.js`), so whatever is mended in a part is in the studio at the next visit. If a part cannot be reached, or has just been changed so that the two do not fit, the page says which one, and what does not need it goes on.
+The studio holds nothing of the other parts. The page loads them while it runs, each from its own address beside this one (`web/parts.js`), so whatever is mended in a part is in the studio at the next visit. What Alex and Sam are made of, from the file of the body to the 4K skin and the colour of the hair, is said in one place for all pages of the series, `src/people.js` of NeuralShaders, so whoever is changed there is changed here as well. If a part cannot be reached, or has just been changed so that the two do not fit, the page says which one, and what does not need it goes on.
 
 ## Measured
 
@@ -94,7 +94,7 @@ On a laptop with two cores and Intel UHD 620 graphics, in Chromium, while other 
 
 | | |
 | --- | --- |
-| First visit | about 30 MB; later visits load only what has changed |
+| First visit | about 33 MB, 3 of them the skin of Alex; later visits load only what has changed |
 | From opening the page (files from the same computer) until Alex moves | 5 s, and 10 to 14 s when the processor was busy with other work |
 | A picture of 1366 x 1024 points | 33 ms of the graphics card, so about 30 pictures a second at rest |
 | The same with 956 x 717 points, chosen by itself while something moves | 22 ms, 44 pictures a second while walking; 26 ms, 37 while dancing; 33 ms, 30 close to the face |

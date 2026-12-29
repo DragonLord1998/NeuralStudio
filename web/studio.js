@@ -212,9 +212,9 @@ class Studio {
     }
     if (!spare) wake();
     if (person) {
-      const { file: data, about, shape } = await person;
+      const { file: data, about, given } = await person;
       if (turn !== this.turn) return;
-      await this.show(data, about, turn, shape);
+      await this.show(data, about, turn, given);
       if (turn !== this.turn) return;
       if (!this.world.shown) {
         this.stand = standing(about.pose, this.home.plan.start);
@@ -246,17 +246,17 @@ class Studio {
   async fetchPerson(who) {
     if (!PUBLIC.test(who)) throw Error('nobody of that name');
     module(PERSON).catch(() => {}); // it is needed soon; `show` tells if something is wrong with it
-    const [data, about, shape] = await Promise.all([
-      need(at('NeuralCharacterEngine', `examples/${who}.glb`)),
+    const { filesOf } = await load('NeuralShaders', 'people'); // what somebody is made of is said there, for every page of the series
+    const [{ file: data, given }, about] = await Promise.all([
+      filesOf(who, need), // without all but the .glb somebody is drawn with less, and without the shape only after some seconds
       need(at('NeuralCharacterEngine', `examples/${who}.prepared.json`)).then((text) => JSON.parse(new TextDecoder().decode(text))),
-      file(at('NeuralShaders', `shapes/${who}.shape`)), // without it the page works it out, for some seconds
     ]);
-    return { file: data.buffer, about, shape: shape?.buffer };
+    return { file: data, about, given };
   }
 
-  async show(file, about, turn, shape) {
+  async show(file, about, turn, given) {
     const { Person } = await module(PERSON),
-      person = await Person.create(this.scene.device, this.scene.options, file, about, shape);
+      person = await Person.create(this.scene.device, this.scene.options, file, about, given);
     if (turn !== this.turn) return person.destroy();
     this.person?.destroy();
     this.person = this.scene.person = person;
