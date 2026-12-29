@@ -8,7 +8,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 
 - [x] A start with three ways to go: character creator, clothing and flat. Clothing has a bright room of its own, so nobody has to wait for the flat
 - [x] The character creator is a page of NeuralCharacterEngine: 46 sliders for body and face, sizes in cm, poses, softness, skin, eyes and hair
-- [x] The cloth designer is a page of NeuralCloth: outfits for Alex with fabric, colour, pattern and fit of every piece, poses, wind and water; on fast devices NeDO with DAT moves the dresses without sleeves there
+- [x] The cloth designer is a page of NeuralCloth: outfits for Alex with fabric, colour, pattern and fit of every piece, poses, wind and water; on fast devices NeDO with DAT moves the clothes there, with sleeves too
 - [x] Character creator and cloth designer have layouts of their own for iPhone and iPad
 - [x] So have the start, with a picture of each part, and the flat: panels from below on an iPhone and at the side on an iPad, which a finger pushes away, and a figure that stays in view from head to foot
 - [x] On your own computer, programs of your own can stand behind the character creator and the clothing
