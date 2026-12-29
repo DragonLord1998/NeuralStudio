@@ -65,18 +65,18 @@ Each is offered as long as it answers. The addresses stay on this computer; the 
 - [x] Muscles tighten under the skin where a movement needs them, as long as the device has time for it; a slider shows more or less of them
 - [x] Clothes over the suit, sewn for Alex and Sam: what NeuralCloth lists for each of them can be put on and taken off: a dress, a shirt dress, a wrap dress, a jumpsuit, T-shirt and trousers, shirt and skirt, jeans, jumpers, a tank top, a suit, jackets, a trench coat and more, and for Sam also hoodie and shorts. They fall and fold on the graphics card, and get wet. While they are on, the suit gives way to skin, all but bust, hips and seat, which always stay covered. A slider makes them tighter or looser, as far as each outfit is good for; necklines, straps and belts stay as they were sewn
 - [x] Layouts for iPhone and iPad at the start and in the flat: a picture of each part at the start, the clothes as pictures to tap, panels that a finger pushes away, and a figure that stays in view beside or above them
+- [x] 15 more outfits: jeans, jumpers, skirts, a tank top, a sports top, a corset top, and six with a jacket, coat or waistcoat over other clothes
+- [x] Arms that hang loosely and swing while walking, and come up ahead for balance in a squat, past the chest and not through it
 
 ## Planned
 
 In progress:
 
-- [ ] Nothing of what always stays covered shows at the armholes of the dress
 - [ ] Skirts and dresses that stay down while somebody sits
 - [ ] Tight clothes that press into soft tissue as they do in people
 
 Next:
 
-- [ ] More clothes: jackets, tops, trousers and skirts
 - [ ] Clothes from the cloth designer and figures from the character creator in the flat
 - [ ] Tests on a real iPad and in Firefox
 

@@ -35,7 +35,6 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 
 ## In progress
 
-- [ ] Nothing of what always stays covered shows at the armholes of the dress
 - [ ] Skirts and dresses that stay down while somebody sits
 - [ ] Tight clothes press into soft tissue as they do in people: a small network for that is being prepared
 
