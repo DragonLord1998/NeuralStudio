@@ -5,10 +5,10 @@ const { createCharacter, readCharacter } = await load('NeuralShaders', 'all');
 
 export class Person {
   // file: a .glb; about: { bones: names in the order of the world, roles: { hips: 3, ... } }, from the world or from the engine's prepared file;
-  // shape: the file of NeuralShaders for it, or null: then it is worked out here, which takes seconds
-  static async create(device, options, file, about, shape = null) {
+  // given: what else NeuralShaders has for it: shape, maps, pictures, the colour of its hair. Without the shape it is worked out here, which takes seconds
+  static async create(device, options, file, about, given = {}) {
     const it = new Person();
-    it.mesh = readCharacter(file, { shape });
+    it.mesh = readCharacter(file, given);
     it.drawing = await createCharacter(device, options, it.mesh);
     it.know(about);
     it.values = { blood: 0, sweat: 0, wet: 0, cold: 0 };

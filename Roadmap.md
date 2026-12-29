@@ -16,6 +16,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Tap a thing and it is used; a swipe pushes, and whoever falls gets up again; a hand can be taken
 - [x] Breath, heartbeat, muscles and soft tissue, with sliders
 - [x] Clothes over the suit: the dress
+- [x] Alex and Sam look as in NeuralShaders, 4K skin included, and every change to them there comes here by itself
 - [x] Old files no longer meet new ones after an update
 - [x] Alex appears in Safari (seen by a visitor on 28 December 2026)
 - [x] With a dress on, the suit gives way to skin, all but bust, hips and seat, which always stay covered
