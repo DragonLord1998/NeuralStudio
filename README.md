@@ -26,7 +26,7 @@ Start, flat, creator and designer each have layouts for iPhone and iPad, upright
 - Drag beside the figure to look round. Two fingers or the wheel come closer; far away the flat becomes a model.
 - "Live here" under Home: left alone, Alex finds something to do.
 
-**Where it stands (29 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of nine outfits, Sam one of ten. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (29 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of 18 outfits, Sam one of 19. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Run it on your own computer
 
@@ -63,7 +63,7 @@ Each is offered as long as it answers. The addresses stay on this computer; the 
 - [x] What they use lies in the hand, with the fingers closed round it: a cup, a book that is open while they read, the broom in both hands
 - [x] The shower, the taps and the bath wet skin, hair and suit, a towel dries them, and the bath rises when somebody gets in
 - [x] Muscles tighten under the skin where a movement needs them, as long as the device has time for it; a slider shows more or less of them
-- [x] Clothes over the suit, sewn for Alex and Sam: what NeuralCloth lists for each of them can be put on and taken off: a dress, a shirt dress, a wrap dress, a jumpsuit, T-shirt and trousers, shirt and skirt, and for Sam also hoodie and shorts. They fall and fold on the graphics card, and get wet. While they are on, the suit gives way to skin, all but bust, hips and seat, which always stay covered. A slider makes them tighter or looser, as far as each outfit is good for; necklines, straps and belts stay as they were sewn
+- [x] Clothes over the suit, sewn for Alex and Sam: what NeuralCloth lists for each of them can be put on and taken off: a dress, a shirt dress, a wrap dress, a jumpsuit, T-shirt and trousers, shirt and skirt, jeans, jumpers, a tank top and more, and for Sam also hoodie and shorts. They fall and fold on the graphics card, and get wet. While they are on, the suit gives way to skin, all but bust, hips and seat, which always stay covered. A slider makes them tighter or looser, as far as each outfit is good for; necklines, straps and belts stay as they were sewn
 - [x] Layouts for iPhone and iPad at the start and in the flat: a picture of each part at the start, the clothes as pictures to tap, panels that a finger pushes away, and a figure that stays in view beside or above them
 
 ## Planned

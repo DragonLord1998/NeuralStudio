@@ -1,6 +1,6 @@
 # Roadmap of NeuralStudio
 
-**Status on 29 December 2026:** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of nine outfits, Sam one of ten.
+**Status on 29 December 2026:** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of 18 outfits, Sam one of 19.
 
 This list is brought up to date whenever something of it goes online. "Done" means: tested and online.
 
@@ -25,6 +25,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] A slider for how tight clothes are, with limits of its own for each outfit; straps and necklines stay where they are
 - [x] T-shirt with trousers, shirt with skirt, and for Sam hoodie with shorts
 - [x] Three more in the list: shirt dress, wrap dress and jumpsuit
+- [x] Nine more outfits of two pieces: shirt and jeans, tank top with mini skirt or joggers, sports top and leggings, corset top and leather skirt, jumper with pencil skirt or chinos, T-shirt and shorts, shirt and pleated skirt
 - [x] After a fall, a jump or sitting, clothes go back to where they sat well
 - [x] A server that refuses a file once no longer stops the build of the page
 - [x] Hems hang still after a fall or after getting out of bed, also on a slow device (NeuralCloth)
@@ -39,7 +40,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 
 ## Next
 
-- [ ] More clothes to choose from: jackets, tops, trousers and skirts, sewn in NeuralCloth like the dresses
+- [ ] Jackets, a trench coat and a waistcoat over other clothes, once they come through every movement in NeuralCloth
 - [ ] Clothes from the cloth designer in the flat, and garments of your own
 - [ ] Figures from the character creator in the clothing and in the flat
 - [ ] Tests on a real iPad and phone, and in Firefox
@@ -52,8 +53,8 @@ What is known not to work well yet stands in the [README](README.md).
 | --- | --- |
 | [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine/blob/main/Roadmap.md) | works, online: balance, steps, falls and getting up. Whoever fell beside a wall now moves away from it while getting up. It has a character creator for Alex, which runs on an iPhone. The ankles are being worked on. |
 | [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion/blob/main/Roadmap.md) | works, online: 128 ready movements, and movements made to measure for a body and a place. |
-| [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth/blob/main/Roadmap.md) | works, online: a cloth designer in the browser, and nine outfits for Alex and ten for Sam, six of them dresses, which find back to their place after falls, jumps and sitting, and a slider that makes them tighter or looser. New in Python: small folds for tight fabric. On fast devices the cloth designer lets NeDO with DAT move the clothes, with sleeves too. New: what is caught in a pose is put on anew in that pose, so a top and what is worn below it do not cross any more. |
+| [NeuralCloth](https://github.com/DragonLord1998/NeuralCloth/blob/main/Roadmap.md) | works, online: a cloth designer in the browser, and 18 outfits for Alex and 19 for Sam, which find back to their place after falls, jumps and sitting, and a slider that makes them tighter or looser. New in Python: small folds for tight fabric. On fast devices the cloth designer lets NeDO with DAT move the clothes, with sleeves too. New: what is caught in a pose is put on anew in that pose, so a top and what is worn below it do not cross any more. |
 | [NeuralHome](https://github.com/DragonLord1998/NeuralHome/blob/main/Roadmap.md) | works, online: a furnished flat with a cushion that gives way to the arms round it, a small cabin, and a bright room to look at somebody. |
 | [NeuralBody](https://github.com/DragonLord1998/NeuralBody/blob/main/Roadmap.md) | works, online: soft tissue that gives way to arms, furniture and carried things and is carried by clothes in a run, muscles, breath, heartbeat, blushing and sweat on a web page. |
 | [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders/blob/main/Roadmap.md) | works, online: skin, eyes, lips, nails, hair, sweat, wetness and fabric in WebGPU, now with prints, and with skin instead of the suit under clothes. |
-| [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio/blob/main/Roadmap.md) | works, online. It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of nine outfits, Sam one of ten. |
+| [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio/blob/main/Roadmap.md) | works, online. It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of 18 outfits, Sam one of 19. |
