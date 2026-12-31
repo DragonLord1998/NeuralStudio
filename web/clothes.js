@@ -95,6 +95,7 @@ export class Clothes {
   presses(dt, worn) {
     const { wardrobe, person } = this;
     if (!person.flesh?.wears || !wardrobe.presses) return;
+    wardrobe.gives?.(person.flesh.felt ?? null);
     if (!worn) {
       if (this.pressed) person.flesh.wears(null);
       this.pressed = false;
