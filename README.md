@@ -73,7 +73,9 @@ Each is offered as long as it answers. The addresses stay on this computer; the 
 In progress:
 
 - [ ] Skirts and dresses that stay down while somebody sits
-- [ ] Tight clothes that press into soft tissue as they do in people
+- [x] Clothes press on the chest of Alex, and it gives way and comes back
+- [x] Three pieces cut close to the waist: ribbed jumper, fitted shirt, satin blouse
+- [ ] Tight clothes that press into the rest of the soft tissue, and into Sam's
 
 Next:
 
@@ -128,7 +130,7 @@ As every part is loaded live, the first question when something looks wrong is w
 - The hoodie is only for Sam: a hood does not know about hair yet, and Alex's would come through it.
 - On a small graphics card the dress makes walking jerky: around 30 pictures a second, and one in ten takes more than 80 ms.
 - While somebody lies on the floor or gets up, clothes can be bunched up. Once they stand, everything goes back to where it sat well.
-- Soft parts give way to arms, seats, beds and what is carried, but not to the character's own hands yet, and tight clothes do not press them deeper.
+- Soft parts give way to arms, seats, beds and what is carried, and the character's own hands. Clothes press only into the chest of Alex, not below the waist and not into Sam yet.
 - A hand can still pass through the body or a thing in some movements.
 - The suit is part of the characters. It gives way while clothes are on, and nothing takes it off without them. A dark strip of what always stays covered can show at the armholes of the dress, with Alex while walking and sitting, with Sam also while standing.
 - Skirts and knee-length dresses slide up while somebody sits, more so when they are tight. From the front the plain suit then shows between the thighs, mostly on Alex.

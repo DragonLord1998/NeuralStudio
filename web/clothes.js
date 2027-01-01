@@ -2,6 +2,7 @@
 import { load } from './parts.js';
 
 const [{ openWardrobe }, { createFabric }] = await Promise.all([load('NeuralCloth', 'wardrobe'), load('NeuralShaders', 'all')]);
+const FEELS = 0.12; // seconds between two looks at how hard the clothes press
 const WIDE = 1.1; // metres round the middle of the body that the clothes lie in
 
 export class Clothes {
@@ -86,7 +87,28 @@ export class Clothes {
     // Clothes that are only being put right are worn
     const { worn, clothes, mending } = this.wardrobe,
       bare = +!!(this.fabric && worn && !this.changing && (mending || !clothes.state.lost));
+    this.presses(dt, bare);
     if (bare !== this.bare) this.person.drawing.look({ bare: (this.bare = bare) });
+  }
+
+  // tight clothes press the flesh flat, loose ones leave it alone: NeuralCloth knows how hard, NeuralBody what that does. Either may be older and not know it
+  presses(dt, worn) {
+    const { wardrobe, person } = this;
+    if (!person.flesh?.wears || !wardrobe.presses) return;
+    wardrobe.gives?.(person.flesh.felt ?? null);
+    if (!worn) {
+      if (this.pressed) person.flesh.wears(null);
+      this.pressed = false;
+      return;
+    }
+    this.since = (this.since ?? 0) + dt;
+    if (this.since < FEELS) return;
+    this.since = 0;
+    wardrobe.presses().then((much) => {
+      if (!much || !this.bare) return;
+      person.flesh?.wears(much);
+      this.pressed = true;
+    }, () => {}); // the graphics card has stopped: that is told elsewhere
   }
 
   destroy() {

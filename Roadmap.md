@@ -37,7 +37,8 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 ## In progress
 
 - [ ] Skirts and dresses that stay down while somebody sits
-- [ ] Tight clothes press into soft tissue as they do in people: a small network for that is being prepared
+- [x] Clothes press on the chest of Alex
+- [ ] Tight clothes press into the rest of the soft tissue, and into Sam
 
 ## Next
 
