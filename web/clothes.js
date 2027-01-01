@@ -1,13 +1,18 @@
 // What somebody wears: NeuralCloth moves it, NeuralShaders draws it. Meanwhile the suit gives way to skin, all but what always stays covered.
 import { load } from './parts.js';
 
-const [{ openWardrobe }, { createFabric }] = await Promise.all([load('NeuralCloth', 'wardrobe'), load('NeuralShaders', 'all')]);
+const [{ openWardrobe }, { createFabric, createTailored }, cut] = await Promise.all([
+  load('NeuralCloth', 'wardrobe'),
+  load('NeuralShaders', 'all'),
+  load('NeuralCloth', 'tailored').catch(() => null), // an older NeuralCloth has no tailored clothes yet
+]);
 const FEELS = 0.12; // seconds between two looks at how hard the clothes press
 const WIDE = 1.1; // metres round the middle of the body that the clothes lie in
 
 export class Clothes {
   // glb: the file that the person was made from; the wardrobe refuses another version of it
   static async open(scene, person, who, glb) {
+    const wardrobe = await openWardrobe(scene.device, { character: who, glb });
     return Object.assign(new Clothes(), {
       scene,
       person,
@@ -16,7 +21,9 @@ export class Clothes {
       bare: 0, // whether the suit has given way
       tightness: {}, // percent, for each outfit that somebody has changed; above 0 tighter than it was cut, below 0 looser
       drawn: 0, // the same, as what is worn has it now
-      wardrobe: await openWardrobe(scene.device, { character: who, glb }),
+      wardrobe,
+      // the same outfits cut from flat pieces and sewn, for those who have them; without them the clothes are drawn as they are simulated
+      tailored: (createTailored && (await cut?.openTailored(wardrobe.shape).catch(() => null))) || null,
     });
   }
 
@@ -53,8 +60,10 @@ export class Clothes {
     let made = null;
     if (id) person.drawing.prepareBare?.(); // takes a moment, and nothing of it is drawn yet
     this.changing++;
-    const draw = async ({ home, faces, parts, drawn, wet }) =>
-      (made = await createFabric(scene.device, scene.options, { points: home, faces, parts, drawn, wet }));
+    const draw = async ({ home, round, sliders, faces, parts, drawn, wet }) => {
+      if (this.tailored?.has(id)) made = await createTailored(scene.device, scene.options, { base: { points: round, faces, parts, drawn, wet }, ...(await this.tailored.of(id)), keep: sliders });
+      else made = await createFabric(scene.device, scene.options, { points: home, faces, parts, drawn, wet });
+    };
     try {
       if (!id) wardrobe.off();
       else if (!(await wardrobe.wear(id, this.now, draw))) return (made?.destroy(), false);
@@ -71,6 +80,13 @@ export class Clothes {
     return true;
   }
 
+  // what stays covered under an outfit takes the colour of its skirt or trousers, so that it does not show when a waistband slides
+  get beneath() {
+    const c = this.wardrobe.clothes,
+      part = c?.parts[c.lowest];
+    return part ? { colour: part[1] } : null;
+  }
+
   furnish(rows) {
     this.wardrobe.furnish(rows);
   }
@@ -81,6 +97,7 @@ export class Clothes {
       encoder = device.createCommandEncoder();
     if (this.fabric && this.tight !== this.drawn) this.wardrobe.tighten((this.drawn = this.tight)); // once for a picture, however fast a finger moves
     this.wardrobe.step(encoder, this.now, dt);
+    this.fabric?.move?.(encoder); // the fine fabric goes where the simulated one is
     device.queue.submit([encoder.finish()]);
     this.fabric?.around(this.person.middle, WIDE);
     // Asked anew for every picture, so whatever happens to the clothes, the whole suit is there when nobody wears them, or while something else is put on.

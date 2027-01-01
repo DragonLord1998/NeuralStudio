@@ -1,6 +1,6 @@
 # Roadmap of NeuralStudio
 
-**Status on 29 December 2026:** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of 24 outfits, Sam one of 25.
+**Status on 29 December 2026:** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of 31 outfits, Sam one of 28.
 
 This list is brought up to date whenever something of it goes online. "Done" means: tested and online.
 
@@ -58,4 +58,4 @@ What is known not to work well yet stands in the [README](README.md).
 | [NeuralHome](https://github.com/DragonLord1998/NeuralHome/blob/main/Roadmap.md) | works, online: a furnished flat with a cushion that gives way to the arms round it, a small cabin, and a bright room to look at somebody. |
 | [NeuralBody](https://github.com/DragonLord1998/NeuralBody/blob/main/Roadmap.md) | works, online: soft tissue that gives way to arms, furniture and carried things and is carried by clothes in a run, muscles, breath, heartbeat, blushing and sweat on a web page. |
 | [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders/blob/main/Roadmap.md) | works, online: skin, eyes, lips, nails, hair, sweat, wetness and fabric in WebGPU, now with prints, and with skin instead of the suit under clothes. |
-| [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio/blob/main/Roadmap.md) | works, online. It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of 24 outfits, Sam one of 25. |
+| [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio/blob/main/Roadmap.md) | works, online. It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of 31 outfits, Sam one of 28. |

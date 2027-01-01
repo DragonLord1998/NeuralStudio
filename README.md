@@ -26,7 +26,7 @@ Start, flat, creator and designer each have layouts for iPhone and iPad, upright
 - Drag beside the figure to look round. Two fingers or the wheel come closer; far away the flat becomes a model.
 - "Live here" under Home: left alone, Alex finds something to do.
 
-**Where it stands (29 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of 24 outfits, Sam one of 25. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (29 December 2026):** works, [online](https://dragonlord1998.github.io/NeuralStudio/). It opens with three ways to go: the character creator, the cloth designer, and the flat, where Alex or Sam lives, uses everything and wears one of 31 outfits, Sam one of 28. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Run it on your own computer
 
@@ -73,6 +73,7 @@ Each is offered as long as it answers. The addresses stay on this computer; the 
 In progress:
 
 - [ ] Skirts and dresses that stay down while somebody sits
+- [x] Alex's outfits drawn as they were cut from flat pieces and sewn, with pockets, stitches and buttons, carried by the simulated fabric of NeuralCloth; and the Indian collection: saree, lehenga choli, anarkali, kurta. Without them, as for Sam, the simulated fabric itself is drawn
 - [x] Clothes press on the chest of Alex, and it gives way and comes back
 - [x] Three pieces cut close to the waist: ribbed jumper, fitted shirt, satin blouse
 - [ ] Tight clothes that press into the rest of the soft tissue, and into Sam's
