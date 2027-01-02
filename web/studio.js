@@ -322,6 +322,7 @@ class Studio {
     if (id) this.status(`${name} is getting changed`, 'busy');
     try {
       if (!(await clothes.wear(id))) return;
+      person.drawing.look({ underwear: this.set.underwear || clothes.beneath });
       this.status('');
       if (this.shown === 'clothes') this.refresh();
     } catch (e) {
